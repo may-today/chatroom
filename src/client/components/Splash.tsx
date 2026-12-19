@@ -3,6 +3,7 @@ import type { ChatState } from '../lib/chat-client'
 import { formatClock, useNow } from '../lib/time'
 import { useMediaQuery } from '../lib/use-media-query'
 import { Hero } from './Hero'
+import { ClosedScreen } from './ClosedScreen'
 import { HeroInfo } from './HeroInfo'
 import { Login } from './Login'
 import { Username } from './Username'
@@ -56,14 +57,20 @@ export function Splash({ state, onLogin }: { state: ChatState; onLogin: (name: s
         )}
       </div>
       <LiveStrip state={state} />
-      <Login status={state.status} user={state.user} rejection={state.rejection} onSubmit={onLogin} />
+      {state.roomOpen ? (
+        <Login status={state.status} user={state.user} rejection={state.rejection} onSubmit={onLogin} />
+      ) : (
+        <div className="flex px-4 pt-5 pb-2">
+          <ClosedScreen nextChange={state.nextChange} hours={state.schedule?.hours} timeZone={state.schedule?.timeZone} />
+        </div>
+      )}
     </div>
   )
 }
 
 /** One line of what is happening in the room right now, readable before joining. */
 function LiveStrip({ state }: { state: ChatState }) {
-  const { schedule, roomOpen, online, preview } = state
+  const { schedule, roomOpen, nextChange, online, preview } = state
   const now = useNow(TICKER_MS)
   const latest = preview.length > 0 ? preview[Math.floor(now / TICKER_MS) % preview.length] : null
 
@@ -76,12 +83,12 @@ function LiveStrip({ state }: { state: ChatState }) {
           {roomOpen ? (
             <span>
               <span className="text-ansi-green">● 营业中</span>
-              {schedule.nextChange !== null && ` · 至 ${formatClock(schedule.nextChange, schedule.timeZone)}`}
+              {nextChange !== null && ` · 至 ${formatClock(nextChange, schedule.timeZone)}`}
             </span>
           ) : (
             <span>
               <span className="text-ansi-red">○ 打烊中</span>
-              {schedule.nextChange !== null && ` · ${formatClock(schedule.nextChange, schedule.timeZone)} 开站`}
+              {nextChange !== null && ` · ${formatClock(nextChange, schedule.timeZone)} 开站`}
             </span>
           )}
           <span>

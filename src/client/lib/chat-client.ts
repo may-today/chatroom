@@ -9,6 +9,7 @@ import {
   type ClientFrame,
   type HistoryPage,
   type JoinParams,
+  type RoomPhase,
   type RoomStatus,
   type ServerFrame,
 } from '../../shared/protocol'
@@ -35,8 +36,11 @@ export interface ChatState {
   loadingOlder: boolean
   /** Epoch ms until which sending is blocked. */
   cooldownUntil: number
+  /** Bounds of the current open/closed period; null when the room never closes (or not loaded yet). */
+  lastChange: RoomPhase['lastChange']
+  nextChange: RoomPhase['nextChange']
   /** Station schedule from `/api/online`; null until the first fetch. */
-  schedule: Pick<RoomStatus, 'nextChange' | 'hours' | 'timeZone'> | null
+  schedule: Pick<RoomStatus, 'hours' | 'timeZone'> | null
   /** Latest messages shown in the lobby before joining, oldest first. */
   preview: ChatMessage[]
   /** When this session was first welcomed; null while not joined. */
@@ -80,6 +84,8 @@ class ChatClient {
     lines: [],
     online: null,
     roomOpen: true,
+    lastChange: null,
+    nextChange: null,
     rejection: null,
     welcomeNotice: null,
     hasMore: false,
@@ -117,10 +123,10 @@ class ChatClient {
       fetchJson<HistoryPage>(`/api/history?limit=${LOBBY_PREVIEW_COUNT}`),
     ])
     if (status) {
-      const { online, open, ...schedule } = status
-      this.update({ schedule })
+      const { online, open, lastChange, nextChange, hours, timeZone } = status
+      this.update({ schedule: { hours, timeZone } })
       // Once joined, the socket owns these.
-      if (!this.state.user) this.update({ online, roomOpen: open })
+      if (!this.state.user) this.update({ online, roomOpen: open, lastChange, nextChange })
     }
     if (page) this.update({ preview: page.messages })
   }
@@ -238,9 +244,21 @@ class ChatClient {
         return this.update({ lines: this.state.lines.filter((l) => l.kind !== 'chat' || l.msg.seq !== frame.seq) })
       case 'online':
         return this.update({ online: frame.count })
-      case 'status':
-        this.update({ roomOpen: frame.open })
-        return this.pushNotice(frame.open ? 'success' : 'error', frame.open ? '「透露」聊天室开门啦' : '「透露」聊天室打烊中')
+      case 'status': {
+        const { open, lastChange, nextChange } = frame
+        if (open) {
+          this.update({ roomOpen: true, lastChange, nextChange })
+          return this.pushNotice('success', '「透露」聊天室开门啦')
+        }
+        // The server has just cleared the history; mirror it.
+        return this.update({
+          roomOpen: false,
+          lastChange,
+          nextChange,
+          hasMore: false,
+          lines: [this.notice('error', '「透露」聊天室打烊了，留言已清空')],
+        })
+      }
       case 'error':
         if (frame.code === 'invalid_name' || frame.code === 'too_many_connections') {
           return this.update({ status: 'rejected', rejection: frame.message })
@@ -273,10 +291,15 @@ class ChatClient {
       user: frame.user,
       online: frame.online,
       roomOpen: frame.open,
+      lastChange: frame.lastChange,
+      nextChange: frame.nextChange,
       welcomeNotice: this.state.welcomeNotice ?? frame.notice,
       connectedAt: this.state.connectedAt ?? Date.now(),
       hasMore: frame.replace ? frame.hasMore : this.state.hasMore,
-      lines: capLines(frame.replace ? [...history, ...notices] : [...this.state.lines, ...history, ...notices]),
+      // Closed means the server's history is gone, possibly while we were disconnected.
+      lines: !frame.open
+        ? notices
+        : capLines(frame.replace ? [...history, ...notices] : [...this.state.lines, ...history, ...notices]),
     })
   }
 

@@ -40,12 +40,18 @@ export interface HistoryPage {
   hasMore: boolean
 }
 
-/** `GET /api/online`: what the lobby shows before joining. */
-export interface RoomStatus {
-  online: number
+/** Where the room stands in its opening hours. */
+export interface RoomPhase {
   open: boolean
+  /** Epoch ms the current open (or closed) period began; null when the room never closes. */
+  lastChange: number | null
   /** Epoch ms of the next open/close switch; null when the room never closes. */
   nextChange: number | null
+}
+
+/** `GET /api/online`: what the lobby shows before joining. */
+export interface RoomStatus extends RoomPhase {
+  online: number
   /** Opening hours in `timeZone`, e.g. "23:00–04:00"; null when the room never closes. */
   hours: string | null
   timeZone: string
@@ -65,19 +71,18 @@ export type ClientFrame = { t: 'say'; text: string }
 export type ErrorCode = 'invalid_name' | 'too_many_connections' | 'closed' | 'cooldown' | 'rate_limited' | 'busy'
 
 export type ServerFrame =
-  | {
+  | ({
       t: 'welcome'
       user: ChatUser
       online: number
-      open: boolean
       notice: string
       history: ChatMessage[]
       hasMore: boolean
       /** True when `history` is the latest page rather than a continuation of `since`. */
       replace: boolean
-    }
+    } & RoomPhase)
   | { t: 'msg'; msg: ChatMessage }
   | { t: 'del'; seq: number }
   | { t: 'online'; count: number }
-  | { t: 'status'; open: boolean }
+  | ({ t: 'status' } & RoomPhase)
   | { t: 'error'; code: ErrorCode; message: string; retryAfterMs?: number }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isOpen, nextTransition, parseOpenHours } from './hours'
+import { describeOpenHours, isOpen, nextTransition, parseOpenHours, previousTransition } from './hours'
 
 const shanghai = (iso: string) => Date.parse(`${iso}+08:00`)
 
@@ -20,11 +20,20 @@ describe('opening hours', () => {
     expect(nextTransition(hours, shanghai('2026-12-19T23:00:00'))).toBe(shanghai('2026-12-20T04:00:00'))
   })
 
+  test('previous transition is the start of the current period, across midnight too', () => {
+    expect(previousTransition(hours, shanghai('2026-12-20T01:30:00'))).toBe(shanghai('2026-12-19T23:00:00'))
+    expect(previousTransition(hours, shanghai('2026-12-19T12:34:56'))).toBe(shanghai('2026-12-19T04:00:00'))
+    // Exactly at a boundary the period has just begun.
+    expect(previousTransition(hours, shanghai('2026-12-19T23:00:00'))).toBe(shanghai('2026-12-19T23:00:00'))
+    expect(previousTransition(parseOpenHours('0-24', 'Asia/Shanghai'), Date.now())).toBeNull()
+  })
+
   test('multiple ranges and a range ending at 24', () => {
     const split = parseOpenHours('12-14, 20-24', 'Asia/Shanghai')
     expect(isOpen(split, shanghai('2026-12-19T13:30:00'))).toBe(true)
     expect(isOpen(split, shanghai('2026-12-19T23:59:00'))).toBe(true)
     expect(isOpen(split, shanghai('2026-12-20T00:00:00'))).toBe(false)
+    expect(describeOpenHours(split)).toBe('12:00–14:00、20:00–24:00')
   })
 
   test('empty spec is always open; full-day range never transitions', () => {

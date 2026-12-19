@@ -5,6 +5,7 @@ import { Dialog } from '../components/Dialog'
 import { FnKeyBar } from '../components/FnKeyBar'
 import { type Menu, MenuBar } from '../components/MenuBar'
 import { Room } from '../components/Room'
+import { StationInfo } from '../components/Sidebar'
 import { Splash } from '../components/Splash'
 import { StatusBar } from '../components/StatusBar'
 import { TelnetWindow } from '../components/TelnetWindow'
@@ -17,12 +18,14 @@ const ENTER_DELAY_MS = 1200
 const NOTICE_DELAY_MS = 600
 const NOTICE_SEEN_KEY = 'maydayland_alert'
 const LOBBY_REFRESH_MS = 30_000
+/** Slack after an open/close switch before asking the server, for clock skew. */
+const SWITCH_GRACE_MS = 1000
 
 export function ChatPage() {
   const state = useSyncExternalStore(chatClient.subscribe, chatClient.getSnapshot)
   const playing = useSyncExternalStore(bgm.subscribe, bgm.isPlaying)
   const [entered, setEntered] = useState(false)
-  const [dialog, setDialog] = useState<'notice' | 'about' | null>(null)
+  const [dialog, setDialog] = useState<'notice' | 'about' | 'info' | null>(null)
   const { user } = state
   const joined = user !== null
   const inRoom = joined && entered
@@ -44,6 +47,14 @@ export function ChatPage() {
     const timer = setInterval(() => void chatClient.refreshLobby(), LOBBY_REFRESH_MS)
     return () => clearInterval(timer)
   }, [joined])
+
+  useEffect(() => {
+    // The lobby has no socket to announce the switch, so ask right after it instead of waiting for the poll.
+    if (joined || state.nextChange === null) return
+    const delay = Math.max(0, state.nextChange - Date.now()) + SWITCH_GRACE_MS
+    const timer = setTimeout(() => void chatClient.refreshLobby(), delay)
+    return () => clearTimeout(timer)
+  }, [joined, state.nextChange])
 
   useEffect(() => {
     if (!joined) {
@@ -102,12 +113,19 @@ export function ChatPage() {
         />
       }
     >
-      <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} />
-      {inRoom ? <Room state={state} user={user} /> : <Splash state={state} onLogin={handleLogin} />}
+      <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} onInfo={inRoom ? () => setDialog('info') : undefined} />
+      {inRoom ? <Room state={state} user={user} playing={playing} /> : <Splash state={state} onLogin={handleLogin} />}
       <FnKeyBar commands={fnKeys} />
       {dialog === 'notice' && state.welcomeNotice && (
         <Dialog title="「透露」聊天室须知" onClose={() => setDialog(null)}>
           <p>{state.welcomeNotice}</p>
+        </Dialog>
+      )}
+      {dialog === 'info' && inRoom && (
+        <Dialog title="站台资讯" onClose={() => setDialog(null)}>
+          <div className="flex flex-col gap-5 pt-2">
+            <StationInfo state={state} playing={playing} />
+          </div>
         </Dialog>
       )}
       {dialog === 'about' && (

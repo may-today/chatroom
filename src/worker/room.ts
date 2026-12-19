@@ -10,10 +10,11 @@ import {
   type ClientFrame,
   type ErrorCode,
   type HistoryPage,
+  type RoomPhase,
   type RoomStatus,
   type ServerFrame,
 } from '../shared/protocol'
-import { describeOpenHours, isOpen, nextTransition, parseOpenHours, type OpenHours } from './hours'
+import { describeOpenHours, isOpen, nextTransition, parseOpenHours, previousTransition, type OpenHours } from './hours'
 import { createKeywordModerator, type Moderator } from './moderation'
 import { KeyedRateLimiter, TokenBucket } from './rate-limit'
 
@@ -111,7 +112,7 @@ export class ChatRoom extends DurableObject<Env> {
       t: 'welcome',
       user,
       online: peers.length + 1,
-      open: isOpen(this.hours, Date.now()),
+      ...this.phase(Date.now()),
       notice: `Hi ${user.name}#${user.suffix}，欢迎加入「透露」聊天室！`,
       ...this.joinHistory(parseSeq(params.get('since'))),
     })
@@ -163,12 +164,10 @@ export class ChatRoom extends DurableObject<Env> {
 
   /** Fires at every open/close transition: clears history on close and tells clients. */
   async alarm(): Promise<void> {
-    const now = Date.now()
-    const open = isOpen(this.hours, now)
-    if (!open) this.ctx.storage.sql.exec('DELETE FROM messages')
-    this.broadcast({ t: 'status', open })
-    const next = nextTransition(this.hours, now)
-    if (next !== null) await this.ctx.storage.setAlarm(next)
+    const phase = this.phase(Date.now())
+    if (!phase.open) this.ctx.storage.sql.exec('DELETE FROM messages')
+    this.broadcast({ t: 'status', ...phase })
+    if (phase.nextChange !== null) await this.ctx.storage.setAlarm(phase.nextChange)
   }
 
   onlineCount(): number {
@@ -176,13 +175,19 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   status(): RoomStatus {
-    const now = Date.now()
     return {
       online: this.onlineCount(),
-      open: isOpen(this.hours, now),
-      nextChange: nextTransition(this.hours, now),
+      ...this.phase(Date.now()),
       hours: describeOpenHours(this.hours),
       timeZone: this.env.TIMEZONE,
+    }
+  }
+
+  private phase(now: number): RoomPhase {
+    return {
+      open: isOpen(this.hours, now),
+      lastChange: previousTransition(this.hours, now),
+      nextChange: nextTransition(this.hours, now),
     }
   }
 

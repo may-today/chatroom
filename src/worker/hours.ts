@@ -54,6 +54,17 @@ export function isOpen(hours: OpenHours | null, ts: number): boolean {
   return hours.ranges.some(([start, end]) => (start < end ? h >= start && h < end : h >= start || h < end))
 }
 
+/** Start of the period `ts` is in: the latest quarter-hour instant at or before `ts` with no change since; null if it never changes. */
+export function previousTransition(hours: OpenHours | null, ts: number): number | null {
+  if (!hours) return null
+  const current = isOpen(hours, ts)
+  let t = Math.floor(ts / STEP_MS) * STEP_MS
+  for (let i = 0; i < LOOKAHEAD_STEPS; i++, t -= STEP_MS) {
+    if (isOpen(hours, t - STEP_MS) !== current) return t
+  }
+  return null
+}
+
 /** First quarter-hour instant after `ts` where the open state differs from now; null if it never changes. */
 export function nextTransition(hours: OpenHours | null, ts: number): number | null {
   if (!hours) return null
