@@ -1,17 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LIMITS, type ChatUser } from '../../shared/protocol'
 import type { ConnectionStatus } from '../lib/chat-client'
+import { SubmitButton } from './SubmitButton'
 import { Username } from './Username'
 
 interface SendBoxProps {
   user: ChatUser
   status: ConnectionStatus
+  rejection: string | null
   roomOpen: boolean
   cooldownUntil: number
   onSend: (text: string) => boolean
 }
 
-export function SendBox({ user, status, roomOpen, cooldownUntil, onSend }: SendBoxProps) {
+export function SendBox({ user, status, rejection, roomOpen, cooldownUntil, onSend }: SendBoxProps) {
   const [text, setText] = useState('')
   const [now, setNow] = useState(Date.now)
   const remaining = Math.max(0, Math.ceil((cooldownUntil - now) / 1000))
@@ -35,27 +37,38 @@ export function SendBox({ user, status, roomOpen, cooldownUntil, onSend }: SendB
   }
 
   return (
-    <form className="flex sm:items-center flex-col sm:flex-row px-4 py-2 border-t border-zinc-700 bg-black" onSubmit={handleSubmit}>
-      <label htmlFor="text" className="mr-10 sm:mr-2">
+    <form className="flex flex-col px-3 pt-3 pb-2 sm:flex-row sm:items-center" onSubmit={handleSubmit}>
+      <label htmlFor="text" className="sm:mr-2">
         <Username user={user} />
         <span className="text-ansi-white ml-2">$</span>
         {remaining > 0 && <span className="ml-2 px-1 border border-zinc-700 text-sm">{remaining}s</span>}
       </label>
-      <input
-        id="text"
-        type="text"
-        className="flex-1 bg-transparent focus:outline-none caret-sky-500 mr-10 placeholder:text-zinc-600"
-        value={text}
-        onChange={(e) => setText(e.currentTarget.value)}
-        // biome-ignore lint/a11y/noAutofocus: the input is the terminal prompt
-        autoFocus
-        required
-        maxLength={LIMITS.messageMaxLength}
-        autoComplete="off"
-        enterKeyHint="send"
-        readOnly={disabled}
-        placeholder={!roomOpen ? '「透露」聊天室打烊中' : status !== 'open' ? '连接中…' : '请输入消息...'}
-      />
+      <div className="flex flex-1 items-center gap-2">
+        <input
+          id="text"
+          type="text"
+          className="min-w-0 flex-1 bg-transparent focus:outline-none caret-sky-500 placeholder:text-zinc-600"
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+          // biome-ignore lint/a11y/noAutofocus: the input is the terminal prompt
+          autoFocus
+          required
+          maxLength={LIMITS.messageMaxLength}
+          autoComplete="off"
+          enterKeyHint="send"
+          readOnly={disabled}
+          placeholder={
+            status === 'rejected'
+              ? (rejection ?? '连接被拒')
+              : !roomOpen
+                ? '「透露」聊天室打烊中'
+                : status !== 'open'
+                  ? '连接中…'
+                  : '请输入消息...'
+          }
+        />
+        <SubmitButton disabled={disabled || remaining > 0 || !text.trim()}>发送</SubmitButton>
+      </div>
     </form>
   )
 }

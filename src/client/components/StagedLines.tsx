@@ -9,15 +9,24 @@ export interface RevealLine {
 
 const STAGE_MS = 500
 
+interface StagedLinesProps {
+  groups: RevealLine[][]
+  className: string
+  /** Show everything at once, e.g. when the splash was already played this session. */
+  instant?: boolean
+  onDone?: () => void
+}
+
 /** Prints `groups` one per stage (500ms apart), then calls `onDone`. */
-export function StagedLines({ groups, className, onDone }: { groups: RevealLine[][]; className: string; onDone: () => void }) {
-  const [stage, setStage] = useState(0)
-  const done = useEffectEvent(onDone)
+export function StagedLines({ groups, className, instant = false, onDone }: StagedLinesProps) {
+  const [stage, setStage] = useState(instant ? groups.length : 0)
+  const done = useEffectEvent(() => onDone?.())
 
   useEffect(() => {
+    if (instant) return
     const timers = groups.map((_, i) => setTimeout(() => setStage(i + 1), STAGE_MS * (i + 1)))
     return () => timers.forEach(clearTimeout)
-  }, [groups])
+  }, [groups, instant])
 
   useEffect(() => {
     if (stage === groups.length) done()

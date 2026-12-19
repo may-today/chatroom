@@ -17,7 +17,7 @@ interface MessageLogProps {
 
 export function MessageLog({ lines, hasMore, loadingOlder, onLoadOlder }: MessageLogProps) {
   return (
-    <div className="px-4">
+    <div className="px-3">
       {hasMore && (
         <button
           type="button"

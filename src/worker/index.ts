@@ -19,7 +19,7 @@ export default {
       return room.fetch(request)
     }
     if (pathname === '/api/online' && request.method === 'GET') {
-      return Response.json({ online: await room.onlineCount() }, { headers: NO_STORE })
+      return Response.json(await room.status(), { headers: NO_STORE })
     }
     if (pathname === '/api/history' && request.method === 'GET') {
       const before = Number(searchParams.get('before'))

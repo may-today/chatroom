@@ -35,6 +35,14 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat {
   return formatter
 }
 
+/** Display text such as "23:00–04:00" or "12:00–14:00、20:00–24:00"; null when always open. */
+export function describeOpenHours(hours: OpenHours | null): string | null {
+  if (!hours) return null
+  return hours.ranges
+    .map((range) => range.map((h) => `${String(h).padStart(2, '0')}:00`).join('–'))
+    .join('、')
+}
+
 export function localHour(ts: number, timeZone: string): number {
   const hour = formatterFor(timeZone).formatToParts(ts).find((p) => p.type === 'hour')
   return Number(hour?.value)

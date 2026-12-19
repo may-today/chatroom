@@ -9,6 +9,7 @@ import {
   type ClientFrame,
   type HistoryPage,
   type JoinParams,
+  type RoomStatus,
   type ServerFrame,
 } from '../../shared/protocol'
 
@@ -34,6 +35,12 @@ export interface ChatState {
   loadingOlder: boolean
   /** Epoch ms until which sending is blocked. */
   cooldownUntil: number
+  /** Station schedule from `/api/online`; null until the first fetch. */
+  schedule: Pick<RoomStatus, 'nextChange' | 'hours' | 'timeZone'> | null
+  /** Latest messages shown in the lobby before joining, oldest first. */
+  preview: ChatMessage[]
+  /** When this session was first welcomed; null while not joined. */
+  connectedAt: number | null
 }
 
 const NAME_KEY = 'maydayland_name'
@@ -43,6 +50,7 @@ const HEARTBEAT_MS = 20_000
 const PONG_TIMEOUT_MS = 8_000
 const RECONNECT_BASE_MS = 500
 const RECONNECT_MAX_MS = 15_000
+const LOBBY_PREVIEW_COUNT = 5
 
 export const savedName = (): string => localStorage.getItem(NAME_KEY) ?? ''
 
@@ -77,6 +85,9 @@ class ChatClient {
     hasMore: false,
     loadingOlder: false,
     cooldownUntil: 0,
+    schedule: null,
+    preview: [],
+    connectedAt: null,
   }
   private readonly listeners = new Set<() => void>()
   private ws: WebSocket | null = null
@@ -89,11 +100,7 @@ class ChatClient {
   private pongTimer: number | undefined
 
   constructor() {
-    window.addEventListener('online', () => {
-      if (this.state.status !== 'reconnecting') return
-      window.clearTimeout(this.reconnectTimer)
-      this.open()
-    })
+    window.addEventListener('online', () => this.redial())
   }
 
   subscribe = (listener: () => void) => {
@@ -103,20 +110,54 @@ class ChatClient {
 
   getSnapshot = () => this.state
 
-  async refreshOnline() {
-    try {
-      const res = await fetch('/api/online')
-      const { online } = (await res.json()) as { online: number }
-      if (this.state.status === 'idle') this.update({ online })
-    } catch {
-      // Header falls back to 0 until the socket reports a count.
+  /** Lobby data: room status and the latest few messages. Failures keep the previous values. */
+  async refreshLobby() {
+    const [status, page] = await Promise.all([
+      fetchJson<RoomStatus>('/api/online'),
+      fetchJson<HistoryPage>(`/api/history?limit=${LOBBY_PREVIEW_COUNT}`),
+    ])
+    if (status) {
+      const { online, open, ...schedule } = status
+      this.update({ schedule })
+      // Once joined, the socket owns these.
+      if (!this.state.user) this.update({ online, roomOpen: open })
     }
+    if (page) this.update({ preview: page.messages })
   }
 
   connect(name: string) {
     this.join = { name, ...savedIdentity() }
     this.update({ status: 'connecting', rejection: null })
     this.open()
+  }
+
+  /** Skips the backoff wait while reconnecting. */
+  redial() {
+    if (this.state.status !== 'reconnecting') return
+    window.clearTimeout(this.reconnectTimer)
+    this.open()
+  }
+
+  /** Hangs up and returns to the lobby; joining again starts a fresh log. */
+  leave() {
+    const ws = this.ws
+    this.ws = null
+    this.join = null
+    this.lastSeq = 0
+    this.attempt = 0
+    window.clearTimeout(this.reconnectTimer)
+    this.stopHeartbeat()
+    ws?.close(1000)
+    this.update({
+      status: 'idle',
+      user: null,
+      lines: [],
+      hasMore: false,
+      loadingOlder: false,
+      rejection: null,
+      welcomeNotice: null,
+      connectedAt: null,
+    })
   }
 
   /** Returns false when the frame could not be sent (offline, closed room, cooling down). */
@@ -141,6 +182,7 @@ class ChatClient {
       const res = await fetch(`/api/history?before=${oldest.msg.seq}&limit=${LIMITS.historyPageSize}`)
       if (!res.ok) throw new Error(`history ${res.status}`)
       const page = (await res.json()) as HistoryPage
+      if (!this.state.user) return // Left the room while loading.
       const older = page.messages.filter((m) => m.seq < oldest.msg.seq).map((m) => this.chatLine(m))
       this.update({ lines: [...older, ...this.state.lines], hasMore: page.hasMore, loadingOlder: false })
     } catch {
@@ -232,6 +274,7 @@ class ChatClient {
       online: frame.online,
       roomOpen: frame.open,
       welcomeNotice: this.state.welcomeNotice ?? frame.notice,
+      connectedAt: this.state.connectedAt ?? Date.now(),
       hasMore: frame.replace ? frame.hasMore : this.state.hasMore,
       lines: capLines(frame.replace ? [...history, ...notices] : [...this.state.lines, ...history, ...notices]),
     })
@@ -290,6 +333,15 @@ class ChatClient {
   private update(patch: Partial<ChatState>) {
     this.state = { ...this.state, ...patch }
     for (const listener of this.listeners) listener()
+  }
+}
+
+async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url)
+    return res.ok ? ((await res.json()) as T) : null
+  } catch {
+    return null
   }
 }
 

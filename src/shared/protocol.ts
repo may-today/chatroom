@@ -40,6 +40,17 @@ export interface HistoryPage {
   hasMore: boolean
 }
 
+/** `GET /api/online`: what the lobby shows before joining. */
+export interface RoomStatus {
+  online: number
+  open: boolean
+  /** Epoch ms of the next open/close switch; null when the room never closes. */
+  nextChange: number | null
+  /** Opening hours in `timeZone`, e.g. "23:00–04:00"; null when the room never closes. */
+  hours: string | null
+  timeZone: string
+}
+
 /** Query parameters of `GET /api/ws`. */
 export interface JoinParams {
   name: string

@@ -34,10 +34,11 @@ const GLOBE: RevealLine[][] = [
   ],
 ]
 
-export function Hero({ onDone }: { onDone: () => void }) {
+export function Hero({ instant, onDone }: { instant: boolean; onDone: () => void }) {
   return (
     <StagedLines
       groups={GLOBE}
+      instant={instant}
       onDone={onDone}
       className="px-4 font-mono text-xs sm:text-sm whitespace-pre text-center leading-snug!"
     />

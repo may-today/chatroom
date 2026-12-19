@@ -18,6 +18,40 @@
   --color-ansi-magenta: #b290ba;
   --color-ansi-cyan: #6ab8c0;
   --color-ansi-white: #dddddd;
+  /* Telnet client window, Windows 98 era. */
+  --color-desktop: #0b5c5c;
+  --color-win: #c0c0c0;
+  --color-win-shadow: #808080;
+  --color-win-select: #000080;
+  /* Reverse-video BBS header bar. */
+  --color-bbs-bar: #1b2a8c;
+}
+
+@utility win-raised {
+  box-shadow:
+    inset -1px -1px #0a0a0a,
+    inset 1px 1px #dfdfdf,
+    inset -2px -2px #808080,
+    inset 2px 2px #ffffff;
+}
+
+@utility win-sunken {
+  box-shadow:
+    inset -1px -1px #ffffff,
+    inset 1px 1px #808080,
+    inset -2px -2px #dfdfdf,
+    inset 2px 2px #0a0a0a;
+}
+
+/* Status-bar panels and pressed menu titles. */
+@utility win-inset {
+  box-shadow:
+    inset -1px -1px #ffffff,
+    inset 1px 1px #808080;
+}
+
+@utility win-title {
+  background: linear-gradient(90deg, #000080, #1084d0);
 }
 
 :root {

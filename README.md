@@ -46,7 +46,7 @@ Set in `cloudflare.config.ts`:
 | Route | |
 | --- | --- |
 | `GET /api/ws?name=&suffix=&color=&since=` | WebSocket; protocol in `src/shared/protocol.ts` |
-| `GET /api/online` | `{ online }` |
+| `GET /api/online` | `{ online, open, nextChange, hours, timeZone }`: room status for the lobby (`nextChange` is the next open/close switch in epoch ms, `null` when always open) |
 | `GET /api/history?before=<seq>&limit=<n>` | Older messages, `{ messages, hasMore }` |
 | `GET /toulou` | ANSI art for `curl` |
 | `GET` / `PUT /api/admin/keywords` | Blocked keywords, one per line (`PUT` replaces the list; matches are shown only to their sender) |

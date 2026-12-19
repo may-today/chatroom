@@ -42,6 +42,6 @@ const BANNER: RevealLine[][] = [
   ],
 ]
 
-export function HeroInfo({ onDone }: { onDone: () => void }) {
-  return <StagedLines groups={BANNER} onDone={onDone} className="px-4 text-sm whitespace-pre text-center leading-snug!" />
+export function HeroInfo({ instant }: { instant: boolean }) {
+  return <StagedLines groups={BANNER} instant={instant} className="px-4 text-sm whitespace-pre text-center leading-snug!" />
 }

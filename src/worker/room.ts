@@ -10,9 +10,10 @@ import {
   type ClientFrame,
   type ErrorCode,
   type HistoryPage,
+  type RoomStatus,
   type ServerFrame,
 } from '../shared/protocol'
-import { isOpen, nextTransition, parseOpenHours, type OpenHours } from './hours'
+import { describeOpenHours, isOpen, nextTransition, parseOpenHours, type OpenHours } from './hours'
 import { createKeywordModerator, type Moderator } from './moderation'
 import { KeyedRateLimiter, TokenBucket } from './rate-limit'
 
@@ -172,6 +173,17 @@ export class ChatRoom extends DurableObject<Env> {
 
   onlineCount(): number {
     return this.members().length
+  }
+
+  status(): RoomStatus {
+    const now = Date.now()
+    return {
+      online: this.onlineCount(),
+      open: isOpen(this.hours, now),
+      nextChange: nextTransition(this.hours, now),
+      hours: describeOpenHours(this.hours),
+      timeZone: this.env.TIMEZONE,
+    }
   }
 
   history(before: number | null, limit: number): HistoryPage {

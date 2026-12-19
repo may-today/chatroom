@@ -1,87 +1,120 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Footer } from '../components/Footer'
-import { Hero } from '../components/Hero'
-import { HeroInfo } from '../components/HeroInfo'
-import { Login } from '../components/Login'
-import { MessageLog } from '../components/MessageLog'
-import { ScrollToBottom } from '../components/ScrollToBottom'
-import { SendBox } from '../components/SendBox'
-import { WelcomeAlert } from '../components/WelcomeAlert'
+import { About } from '../components/About'
+import { BbsHeader } from '../components/BbsHeader'
+import { Dialog } from '../components/Dialog'
+import { FnKeyBar } from '../components/FnKeyBar'
+import { type Menu, MenuBar } from '../components/MenuBar'
+import { Room } from '../components/Room'
+import { Splash } from '../components/Splash'
+import { StatusBar } from '../components/StatusBar'
+import { TelnetWindow } from '../components/TelnetWindow'
 import { bgm } from '../lib/bgm'
 import { chatClient } from '../lib/chat-client'
-import { useAutoScroll } from '../lib/use-auto-scroll'
-import { useMediaQuery } from '../lib/use-media-query'
+import { type Command, useHotkeys } from '../lib/commands'
+
+/** How long "正在进入…" stays on the splash after the server accepts the name. */
+const ENTER_DELAY_MS = 1200
+const NOTICE_DELAY_MS = 600
+const NOTICE_SEEN_KEY = 'maydayland_alert'
+const LOBBY_REFRESH_MS = 30_000
 
 export function ChatPage() {
   const state = useSyncExternalStore(chatClient.subscribe, chatClient.getSnapshot)
-  const wide = useMediaQuery('(min-width: 640px)')
-  const [heroDone, setHeroDone] = useState(false)
-  const [introDone, setIntroDone] = useState(false)
-  const scroll = useAutoScroll(state.lines)
-  const joined = state.user !== null
+  const playing = useSyncExternalStore(bgm.subscribe, bgm.isPlaying)
+  const [entered, setEntered] = useState(false)
+  const [dialog, setDialog] = useState<'notice' | 'about' | null>(null)
+  const { user } = state
+  const joined = user !== null
+  const inRoom = joined && entered
 
   useEffect(() => {
-    void chatClient.refreshOnline()
+    // Browsers block autoplay, so the music starts on the first click or key press.
     const start = () => bgm.startIfIdle()
     document.addEventListener('click', start, { once: true })
-    return () => document.removeEventListener('click', start)
+    document.addEventListener('keydown', start, { once: true })
+    return () => {
+      document.removeEventListener('click', start)
+      document.removeEventListener('keydown', start)
+    }
   }, [])
+
+  useEffect(() => {
+    if (joined) return
+    void chatClient.refreshLobby()
+    const timer = setInterval(() => void chatClient.refreshLobby(), LOBBY_REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [joined])
+
+  useEffect(() => {
+    if (!joined) {
+      setEntered(false)
+      return
+    }
+    const timer = setTimeout(() => setEntered(true), ENTER_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [joined])
+
+  useEffect(() => {
+    if (!inRoom || !state.welcomeNotice || sessionStorage.getItem(NOTICE_SEEN_KEY)) return
+    const timer = setTimeout(() => {
+      sessionStorage.setItem(NOTICE_SEEN_KEY, '1')
+      setDialog('notice')
+    }, NOTICE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [inRoom, state.welcomeNotice])
 
   const handleLogin = (name: string) => {
     chatClient.connect(name)
     bgm.playJoinSequence()
   }
 
-  const handleSend = (text: string) => {
-    const sent = chatClient.send(text)
-    if (sent) scroll.scrollToBottom()
-    return sent
+  const notice: Command = { key: 'F1', label: '须知', run: () => setDialog('notice'), disabled: !state.welcomeNotice }
+  const about: Command = { key: inRoom ? undefined : 'F1', label: '关于本站', run: () => setDialog('about') }
+  const music: Command = { key: 'F2', label: playing ? '暂停' : '播放', run: () => bgm.toggle() }
+  const older: Command = {
+    key: 'F3',
+    label: '更早消息',
+    run: () => void chatClient.loadOlder(),
+    disabled: !state.hasMore || state.loadingOlder,
   }
+  const redial: Command = { key: 'F5', label: '重拨', run: () => chatClient.redial(), disabled: state.status !== 'reconnecting' }
+  const leave: Command = { key: 'F10', label: '离站', run: () => chatClient.leave(), disabled: !joined }
+
+  const fnKeys = inRoom ? [notice, music, older, redial, leave] : [about, music]
+  useHotkeys(fnKeys)
+  const menus: Menu[] = [
+    { label: '连接', accessKey: 'C', items: [redial, leave] },
+    { label: '音乐', accessKey: 'M', items: [music] },
+    { label: '帮助', accessKey: 'H', items: inRoom ? [notice, about] : [about] },
+  ]
 
   return (
-    <main className="flex flex-col w-screen h-svh bg-black whitespace-pre-wrap overflow-hidden">
-      <p className="px-4 pt-2 pb-1">
-        <span>欢迎光临 </span>
-        <span className="text-ansi-red">5525 回到那一天</span>
-        <span>（目前共有</span>
-        <span className="text-ansi-cyan">{state.online ?? 0}</span>
-        <span>人上线）</span>
-      </p>
-      <div ref={scroll.containerRef} onScroll={scroll.onScroll} className="relative flex-1 overflow-y-scroll overflow-x-hidden pb-4">
-        <div ref={scroll.contentRef}>
-          <Login status={state.status} user={state.user} rejection={state.rejection} onSubmit={handleLogin} />
-          {joined && (
-            <>
-              <div className="flex flex-col sm:flex-row mb-4">
-                <Hero onDone={() => setHeroDone(true)} />
-                {(wide || heroDone) && <HeroInfo onDone={() => setIntroDone(true)} />}
-              </div>
-              {introDone && (
-                <MessageLog
-                  lines={state.lines}
-                  hasMore={state.hasMore}
-                  loadingOlder={state.loadingOlder}
-                  onLoadOlder={() => void chatClient.loadOlder()}
-                />
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {state.user && introDone && (
-        <>
-          {!scroll.atBottom && <ScrollToBottom unread={scroll.unread} onClick={scroll.scrollToBottom} />}
-          <SendBox
-            user={state.user}
-            status={state.status}
-            roomOpen={state.roomOpen}
-            cooldownUntil={state.cooldownUntil}
-            onSend={handleSend}
-          />
-          {state.welcomeNotice && <WelcomeAlert message={state.welcomeNotice} />}
-        </>
+    <TelnetWindow
+      menu={<MenuBar menus={menus} />}
+      status={
+        <StatusBar
+          status={state.status}
+          connectedAt={state.connectedAt}
+          online={state.online}
+          hours={state.schedule?.hours}
+          playing={playing}
+          onToggleMusic={music.run}
+        />
+      }
+    >
+      <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} />
+      {inRoom ? <Room state={state} user={user} /> : <Splash state={state} onLogin={handleLogin} />}
+      <FnKeyBar commands={fnKeys} />
+      {dialog === 'notice' && state.welcomeNotice && (
+        <Dialog title="「透露」聊天室须知" onClose={() => setDialog(null)}>
+          <p>{state.welcomeNotice}</p>
+        </Dialog>
       )}
-      <Footer />
-    </main>
+      {dialog === 'about' && (
+        <Dialog title="关于「透露」聊天室" onClose={() => setDialog(null)}>
+          <About />
+        </Dialog>
+      )}
+    </TelnetWindow>
   )
 }
