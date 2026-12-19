@@ -12,6 +12,7 @@ import { TelnetWindow } from '../components/TelnetWindow'
 import { bgm } from '../lib/bgm'
 import { chatClient } from '../lib/chat-client'
 import { type Command, useHotkeys } from '../lib/commands'
+import { useCrtSetting } from '../lib/crt'
 
 /** How long "正在进入…" stays on the splash after the server accepts the name. */
 const ENTER_DELAY_MS = 1200
@@ -24,6 +25,7 @@ const SWITCH_GRACE_MS = 1000
 export function ChatPage() {
   const state = useSyncExternalStore(chatClient.subscribe, chatClient.getSnapshot)
   const playing = useSyncExternalStore(bgm.subscribe, bgm.isPlaying)
+  const crt = useCrtSetting()
   const [entered, setEntered] = useState(false)
   const [dialog, setDialog] = useState<'notice' | 'about' | 'info' | null>(null)
   const { user } = state
@@ -90,17 +92,20 @@ export function ChatPage() {
   }
   const redial: Command = { key: 'F5', label: '重拨', run: () => chatClient.redial(), disabled: state.status !== 'reconnecting' }
   const leave: Command = { key: 'F10', label: '离站', run: () => chatClient.leave(), disabled: !joined }
+  const crtToggle: Command = { label: crt.on ? '关闭 CRT 效果' : '开启 CRT 效果', run: crt.toggle }
 
   const fnKeys = inRoom ? [notice, music, older, redial, leave] : [about, music]
   useHotkeys(fnKeys)
   const menus: Menu[] = [
     { label: '连接', accessKey: 'C', items: [redial, leave] },
+    { label: '查看', accessKey: 'V', items: [crtToggle] },
     { label: '音乐', accessKey: 'M', items: [music] },
     { label: '帮助', accessKey: 'H', items: inRoom ? [notice, about] : [about] },
   ]
 
   return (
     <TelnetWindow
+      crt={crt.on}
       menu={<MenuBar menus={menus} />}
       status={
         <StatusBar

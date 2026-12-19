@@ -1,4 +1,8 @@
+import clsx from 'clsx'
+import type { ChatUser } from '../../shared/protocol'
 import type { ChatLine, NoticeTone } from '../lib/chat-client'
+import { mentionsMe } from '../lib/mention'
+import { formatClock } from '../lib/time'
 import { Username } from './Username'
 
 const TONE_CLASS: Record<NoticeTone, string> = {
@@ -10,12 +14,14 @@ const TONE_CLASS: Record<NoticeTone, string> = {
 
 interface MessageLogProps {
   lines: ChatLine[]
+  me: ChatUser
+  timeZone: string | undefined
   hasMore: boolean
   loadingOlder: boolean
   onLoadOlder: () => void
 }
 
-export function MessageLog({ lines, hasMore, loadingOlder, onLoadOlder }: MessageLogProps) {
+export function MessageLog({ lines, me, timeZone, hasMore, loadingOlder, onLoadOlder }: MessageLogProps) {
   return (
     <div className="px-3">
       {hasMore && (
@@ -25,20 +31,28 @@ export function MessageLog({ lines, hasMore, loadingOlder, onLoadOlder }: Messag
           disabled={loadingOlder}
           onClick={onLoadOlder}
         >
-          {loadingOlder ? '[ 载入中… ]' : '[ ↑ 载入更早的消息 ]'}
+          {loadingOlder ? (
+            '[ 载入中… ]'
+          ) : (
+            <>
+              [ ↑ 载入更早的消息<span className="hidden sm:inline"> · F3</span> ]
+            </>
+          )}
         </button>
       )}
-      {lines.map((line) =>
-        line.kind === 'notice' ? (
+      {lines.map((line) => {
+        const time = <span className="text-zinc-500">[{formatClock(line.kind === 'chat' ? line.msg.ts : line.ts, timeZone)}] </span>
+        return line.kind === 'notice' ? (
           <p key={line.key} className={TONE_CLASS[line.tone]}>
-            {line.text}
+            {time}※ {line.text}
           </p>
         ) : (
-          <p key={line.key}>
+          <p key={line.key} className={clsx(mentionsMe(line.msg, me) && '-mx-1 bg-ansi-yellow/15 px-1')}>
+            {time}
             <Username user={line.msg.user} />：{line.msg.text}
           </p>
-        ),
-      )}
+        )
+      })}
     </div>
   )
 }

@@ -19,7 +19,7 @@ export type NoticeTone = 'info' | 'success' | 'warn' | 'error'
 
 export type ChatLine =
   | { kind: 'chat'; key: string; msg: ChatMessage }
-  | { kind: 'notice'; key: string; tone: NoticeTone; text: string }
+  | { kind: 'notice'; key: string; tone: NoticeTone; text: string; ts: number }
 
 export interface ChatState {
   status: ConnectionStatus
@@ -277,7 +277,7 @@ class ChatClient {
     const history = frame.history.filter((m) => frame.replace || m.seq > this.lastSeq).map((m) => this.chatLine(m))
     this.lastSeq = Math.max(this.lastSeq, frame.history.at(-1)?.seq ?? 0)
     const notices: ChatLine[] = [
-      rejoin ? this.notice('info', '已重新连接') : this.notice('success', frame.notice),
+      rejoin ? this.notice('info', 'CONNECT · 已重新连接') : this.notice('success', frame.notice),
       ...(frame.open ? [] : [this.notice('error', '「透露」聊天室打烊中')]),
     ]
     if (this.join) {
@@ -310,7 +310,7 @@ class ChatClient {
       this.update({ status: 'rejected' })
       return
     }
-    if (this.state.status === 'open') this.pushNotice('warn', '连接已断开，正在重连…')
+    if (this.state.status === 'open') this.pushNotice('warn', 'NO CARRIER · 连接已断开，正在重拨…')
     else if (this.attempt === 0) this.pushNotice('error', '连接失败，正在重试…')
     const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** this.attempt) * (0.5 + Math.random() / 2)
     this.attempt++
@@ -341,7 +341,7 @@ class ChatClient {
   }
 
   private notice(tone: NoticeTone, text: string): ChatLine {
-    return { kind: 'notice', key: `l${++this.localKey}`, tone, text }
+    return { kind: 'notice', key: `l${++this.localKey}`, tone, text, ts: Date.now() }
   }
 
   private pushNotice(tone: NoticeTone, text: string) {

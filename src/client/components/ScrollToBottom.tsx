@@ -1,16 +1,17 @@
 import clsx from 'clsx'
 
-export function ScrollToBottom({ unread, onClick }: { unread: boolean; onClick: () => void }) {
+/** Sits on the chat pane's bottom border, mirroring its title: ┤ ↓ 3 条新消息 ├ */
+export function ScrollToBottom({ unread, onClick }: { unread: number; onClick: () => void }) {
   return (
     <button
       type="button"
       className={clsx(
-        'px-4 py-1 border-t border-zinc-700 text-center cursor-pointer transition-colors',
-        unread ? 'bg-cyan-900 hover:bg-cyan-800' : 'bg-black hover:bg-zinc-800',
+        'absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2 cursor-pointer whitespace-nowrap bg-black px-1 text-sm leading-none hover:text-white',
+        unread > 0 ? 'text-ansi-yellow' : 'text-zinc-400',
       )}
       onClick={onClick}
     >
-      {unread ? '有新消息，滚动到底部' : '滚动到底部'}
+      ┤ {unread > 0 ? `↓ ${unread} 条新消息` : '↓ 回到底部'} ├
     </button>
   )
 }

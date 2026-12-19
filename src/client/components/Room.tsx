@@ -1,5 +1,6 @@
 import type { ChatUser } from '../../shared/protocol'
 import { chatClient, type ChatState } from '../lib/chat-client'
+import { useMentionTitle } from '../lib/mention'
 import { useAutoScroll } from '../lib/use-auto-scroll'
 import { Box } from './Box'
 import { ClosedScreen } from './ClosedScreen'
@@ -14,6 +15,7 @@ import { Sidebar } from './Sidebar'
  */
 export function Room({ state, user, playing }: { state: ChatState; user: ChatUser; playing: boolean }) {
   const scroll = useAutoScroll(state.lines)
+  useMentionTitle(state.lines, user)
 
   const handleSend = (text: string) => {
     const sent = chatClient.send(text)
@@ -31,6 +33,8 @@ export function Room({ state, user, playing }: { state: ChatState; user: ChatUse
           <div ref={scroll.contentRef}>
             <MessageLog
               lines={state.lines}
+              me={user}
+              timeZone={state.schedule?.timeZone}
               hasMore={state.hasMore}
               loadingOlder={state.loadingOlder}
               onLoadOlder={() => void chatClient.loadOlder()}

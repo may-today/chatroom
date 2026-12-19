@@ -29,7 +29,7 @@ export function Login({ status, user, rejection, onSubmit }: LoginProps) {
           <span className="text-ansi-cyan">guest</span>
           <span>'）：</span>
         </label>
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 max-w-full items-center gap-2">
           <input
             id="name"
             type="text"

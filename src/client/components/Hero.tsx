@@ -40,7 +40,8 @@ export function Hero({ instant, onDone }: { instant: boolean; onDone: () => void
       groups={GLOBE}
       instant={instant}
       onDone={onDone}
-      className="px-4 font-mono text-xs sm:text-sm whitespace-pre text-center leading-snug!"
+      // Phones: 57 mono columns ≈ 34.3em, so (viewport − px-4 padding) / 35 fits the widest line.
+      className="px-4 font-mono text-[length:min(0.75rem,calc((100vw_-_2rem)/35))] sm:text-sm whitespace-pre text-center leading-snug!"
     />
   )
 }

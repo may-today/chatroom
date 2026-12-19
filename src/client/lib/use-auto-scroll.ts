@@ -5,7 +5,7 @@ const BOTTOM_THRESHOLD_PX = 100
 
 /**
  * Terminal-style scrolling: stays pinned to the bottom while content grows (intro animation, new lines),
- * flags unread lines when the reader has scrolled up, and keeps the viewport still when older lines are prepended.
+ * counts lines that arrive while the reader has scrolled up, and keeps the viewport still when older lines are prepended.
  */
 export function useAutoScroll(lines: ChatLine[]) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -13,14 +13,14 @@ export function useAutoScroll(lines: ChatLine[]) {
   const pinned = useRef(true)
   const previous = useRef<{ height: number; firstKey?: string; lastKey?: string }>({ height: 0 })
   const [atBottom, setAtBottom] = useState(true)
-  const [unread, setUnread] = useState(false)
+  const [unread, setUnread] = useState(0)
 
   const onScroll = (event: UIEvent<HTMLDivElement>) => {
     const el = event.currentTarget
     const bottom = el.scrollTop + el.clientHeight >= el.scrollHeight - BOTTOM_THRESHOLD_PX
     pinned.current = bottom
     setAtBottom(bottom)
-    if (bottom) setUnread(false)
+    if (bottom) setUnread(0)
   }
 
   useEffect(() => {
@@ -43,7 +43,11 @@ export function useAutoScroll(lines: ChatLine[]) {
     const lastKey = lines.at(-1)?.key
     const prepended = prev.firstKey !== undefined && firstKey !== prev.firstKey && lines.some((l) => l.key === prev.firstKey)
     if (prepended) container.scrollTop += container.scrollHeight - prev.height
-    else if (lastKey !== prev.lastKey && !pinned.current) setUnread(true)
+    else if (lastKey !== prev.lastKey && !pinned.current) {
+      const since = lines.findLastIndex((l) => l.key === prev.lastKey)
+      // Previous tail gone (last message deleted, log replaced on close/reconnect): nothing countable arrived.
+      if (since >= 0) setUnread((n) => n + lines.length - 1 - since)
+    }
     previous.current = { height: container.scrollHeight, firstKey, lastKey }
   }, [lines])
 

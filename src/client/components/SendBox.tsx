@@ -1,8 +1,11 @@
+import clsx from 'clsx'
 import { useEffect, useState, type FormEvent } from 'react'
 import { LIMITS, type ChatUser } from '../../shared/protocol'
 import type { ConnectionStatus } from '../lib/chat-client'
 import { SubmitButton } from './SubmitButton'
 import { Username } from './Username'
+
+const COOLDOWN_CELLS = 10
 
 interface SendBoxProps {
   user: ChatUser
@@ -17,6 +20,7 @@ export function SendBox({ user, status, rejection, roomOpen, cooldownUntil, onSe
   const [text, setText] = useState('')
   const [now, setNow] = useState(Date.now)
   const remaining = Math.max(0, Math.ceil((cooldownUntil - now) / 1000))
+  const cooldownCells = Math.min(COOLDOWN_CELLS, Math.ceil(((cooldownUntil - now) / LIMITS.cooldownMs) * COOLDOWN_CELLS))
   const disabled = !roomOpen || status !== 'open'
 
   useEffect(() => {
@@ -41,7 +45,12 @@ export function SendBox({ user, status, rejection, roomOpen, cooldownUntil, onSe
       <label htmlFor="text" className="sm:mr-2">
         <Username user={user} />
         <span className="text-ansi-white ml-2">$</span>
-        {remaining > 0 && <span className="ml-2 px-1 border border-zinc-700 text-sm">{remaining}s</span>}
+        {remaining > 0 && (
+          <span className="ml-2 text-sm text-zinc-400">
+            冷却 [<span className="font-mono text-ansi-yellow">{'■'.repeat(cooldownCells)}</span>
+            <span className="font-mono text-zinc-600">{'□'.repeat(COOLDOWN_CELLS - cooldownCells)}</span>] {remaining}s
+          </span>
+        )}
       </label>
       <div className="flex flex-1 items-center gap-2">
         <input
@@ -67,6 +76,11 @@ export function SendBox({ user, status, rejection, roomOpen, cooldownUntil, onSe
                   : '请输入消息...'
           }
         />
+        {text.length > 0 && (
+          <span className={clsx('shrink-0 text-sm', text.length >= LIMITS.messageMaxLength ? 'text-ansi-red' : 'text-zinc-500')}>
+            {text.length}/{LIMITS.messageMaxLength}
+          </span>
+        )}
         <SubmitButton disabled={disabled || remaining > 0 || !text.trim()}>发送</SubmitButton>
       </div>
     </form>
