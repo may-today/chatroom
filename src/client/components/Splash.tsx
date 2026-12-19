@@ -8,15 +8,17 @@ import { HeroInfo } from './HeroInfo'
 import { Login } from './Login'
 import { Username } from './Username'
 
-const DIALED_KEY = 'maydayland_dialed'
 const DIAL_STEP_MS = 350
 const TICKER_MS = 4000
+
+/** Set once the intro has started in this page; reloads reset it. */
+let introPlayed = false
 
 /** The lobby: modem log, the MV's welcome screen, live room status, and the name prompt pinned at the bottom. */
 export function Splash({ state, onLogin }: { state: ChatState; onLogin: (name: string) => void }) {
   const wide = useMediaQuery('(min-width: 640px)')
-  // The modem and the art play once per browser session; later visits (or leaving the room) show them at once.
-  const [instant] = useState(() => sessionStorage.getItem(DIALED_KEY) !== null)
+  // The modem and the art play on every page load; coming back from the room shows them at once.
+  const [instant] = useState(() => introPlayed)
   const host = location.hostname
   const dial = [
     'ATDT 5525',
@@ -25,27 +27,24 @@ export function Splash({ state, onLogin }: { state: ChatState; onLogin: (name: s
     `Connected to ${host}.`,
     "Escape character is '^]'.",
   ]
-  const [dialed, setDialed] = useState(instant ? dial.length : 0)
+  // One step per dial line, plus one more that clears the screen once the connection is up.
+  const [dialed, setDialed] = useState(instant ? dial.length + 1 : 0)
+  const cleared = dialed > dial.length
   const [heroDone, setHeroDone] = useState(instant)
 
   useEffect(() => {
     if (instant) return
-    sessionStorage.setItem(DIALED_KEY, '1')
-    const timers = Array.from({ length: dial.length }, (_, i) => setTimeout(() => setDialed(i + 1), DIAL_STEP_MS * (i + 1)))
+    introPlayed = true
+    const timers = Array.from({ length: dial.length + 1 }, (_, i) => setTimeout(() => setDialed(i + 1), DIAL_STEP_MS * (i + 1)))
     return () => timers.forEach(clearTimeout)
   }, [instant, dial.length])
 
   return (
     <div className="order-1 flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-2">
-        <div className="px-4 text-zinc-500">
-          {dial.slice(0, dialed).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-        {dialed === dial.length && (
+        {cleared ? (
           <>
-            <p className="mt-3 px-4">
+            <p className="px-4">
               欢迎光临 <span className="text-ansi-red">5525 回到那一天</span>（目前共有
               <span className="text-ansi-cyan">{state.online ?? 0}</span>人上线）
             </p>
@@ -54,6 +53,12 @@ export function Splash({ state, onLogin }: { state: ChatState; onLogin: (name: s
               {(wide || heroDone) && <HeroInfo instant={instant} />}
             </div>
           </>
+        ) : (
+          <div className="px-4 text-zinc-500">
+            {dial.slice(0, dialed).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
         )}
       </div>
       <LiveStrip state={state} />
