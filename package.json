@@ -1,39 +1,32 @@
 {
-  "name": "example-basic",
+  "name": "mayday-land",
+  "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vinxi dev --host",
-    "build": "vinxi build",
-    "start": "vinxi start",
-    "version": "vinxi version"
+    "dev": "cf dev",
+    "build": "cf build",
+    "preview": "cf build && vite preview",
+    "deploy": "cf deploy",
+    "check": "cf workers types && tsc -b",
+    "test": "bun test"
   },
   "dependencies": {
-    "@nanostores/solid": "^0.4.2",
-    "@solid-primitives/audio": "^1.3.17",
-    "@solid-primitives/media": "^2.2.9",
-    "@solid-primitives/scheduled": "^1.4.3",
-    "@solid-primitives/scroll": "^2.0.23",
-    "@solid-primitives/websocket": "^1.2.2",
-    "@solidjs/meta": "^0.29.4",
-    "@solidjs/router": "^0.13.6",
-    "@solidjs/start": "^1.0.2",
     "clsx": "^2.1.1",
-    "destr": "^2.0.3",
-    "lucide-solid": "^0.396.0",
-    "nanostores": "^0.10.3",
-    "picocolors": "^1.0.1",
-    "solid-js": "^1.8.17",
-    "uuid": "^10.0.0",
-    "vinxi": "^0.3.12"
-  },
-  "engines": {
-    "node": ">=18"
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.1.5",
-    "@types/uuid": "^10.0.0",
-    "autoprefixer": "^10.4.19",
-    "postcss": "^8.4.38",
-    "tailwindcss": "^3.4.4"
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "cf": "^1.2.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }

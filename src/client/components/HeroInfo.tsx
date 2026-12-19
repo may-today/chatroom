@@ -1,0 +1,47 @@
+import { StagedLines, type RevealLine } from './StagedLines'
+
+const MONO_CYAN = 'font-mono text-ansi-cyan'
+
+/** The BBS welcome banner beside the globe. */
+const BANNER: RevealLine[][] = [
+  [
+    { content: '      #      ', className: 'font-mono' },
+    { content: '#    # #    #', className: 'font-mono' },
+    { content: '# ## #  # ###', className: 'font-mono' },
+    { content: '#   ##', tail: '  ##  #', className: 'font-mono' },
+  ],
+  [
+    { content: '#   # ## #  #', className: 'font-mono' },
+    { content: '# ##  ##  ###', className: 'font-mono' },
+    { content: ' ' },
+    { content: '欢 迎 光 临', className: 'text-ansi-red' },
+  ],
+  [
+    { content: '5525回到那一天 BBS 站', className: 'text-ansi-cyan' },
+    { content: 'Welcome to #5525 LIVE TOUR', className: 'text-ansi-yellow' },
+    { content: ' ', className: 'text-ansi-cyan text-loading' },
+    { content: 'Since 1997', tail: '.3.29', className: 'text-ansi-green' },
+  ],
+  [
+    {
+      content: (
+        <>
+          本站开放 <span className="text-ansi-yellow">5521-5525</span> 等五个port
+        </>
+      ),
+    },
+    { content: '欢迎多加利用' },
+    { content: ' ' },
+  ],
+  [
+    { content: '       ┌—————┐     ┌————┐   ', className: MONO_CYAN },
+    { content: '┌————┐ |┌———┐|     |    |   ', className: MONO_CYAN },
+    { content: '|    └—┘└———┘└——┐  |     \\  ', className: MONO_CYAN },
+    { content: '|               |  |      \\ ', className: MONO_CYAN },
+    { content: '|               └——┘       \\', className: MONO_CYAN },
+  ],
+]
+
+export function HeroInfo({ onDone }: { onDone: () => void }) {
+  return <StagedLines groups={BANNER} onDone={onDone} className="px-4 text-sm whitespace-pre text-center leading-snug!" />
+}
