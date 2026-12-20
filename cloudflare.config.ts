@@ -3,7 +3,7 @@ import * as entrypoint from './src/worker/index.ts' with { type: 'cf-worker' }
 
 export default defineConfig(({ mode }) => ({
   worker: {
-    name: 'mayday-land',
+    name: 'mayday-chatroom',
     compatibilityDate: '2026-12-01',
     entrypoint,
     assets: {
