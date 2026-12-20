@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
     env: {
       // Opening hours in TIMEZONE local time: "start-end" ranges joined by commas, may wrap midnight.
       // Empty string = always open (the default under `cf dev`). History is cleared whenever the room closes.
-      OPEN_HOURS: bindings.text(mode === 'development' ? '' : '23-4'),
+      OPEN_HOURS: bindings.text(mode === 'development' ? '' : '10-2'),
       TIMEZONE: bindings.text('Asia/Shanghai'),
       // Room-wide cap on broadcast chat messages per second.
       MAX_BROADCAST_PER_SEC: bindings.text('5'),
