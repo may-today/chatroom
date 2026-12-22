@@ -36,15 +36,18 @@ export function ChatPage() {
   const inRoom = joined && entered
 
   useEffect(() => {
-    // Browsers block autoplay, so the music starts on the first click or key press.
-    const start = () => bgm.startIfIdle()
+    if (!inRoom) return
+    // A browser that blocks this first attempt allows it on the next click or key press.
+    const start = () => bgm.autoplay()
+    start()
     document.addEventListener('click', start, { once: true })
     document.addEventListener('keydown', start, { once: true })
     return () => {
       document.removeEventListener('click', start)
       document.removeEventListener('keydown', start)
+      bgm.stop()
     }
-  }, [])
+  }, [inRoom])
 
   useEffect(() => {
     if (joined) return
@@ -79,14 +82,11 @@ export function ChatPage() {
     return () => clearTimeout(timer)
   }, [inRoom, state.welcomeNotice])
 
-  const handleLogin = (name: string) => {
-    chatClient.connect(name)
-    bgm.playJoinSequence()
-  }
-
   const notice: Command = { key: 'F1', label: '须知', run: () => setDialog('notice'), disabled: !state.welcomeNotice }
   const about: Command = { key: inRoom ? undefined : 'F1', label: '关于本站', run: () => setDialog('about') }
   const music: Command = { key: 'F2', label: playing ? '暂停' : '播放', run: () => bgm.toggle() }
+  const previousTrack: Command = { label: '上一首', run: () => bgm.previous() }
+  const nextTrack: Command = { label: '下一首', run: () => bgm.next() }
   const older: Command = {
     key: 'F3',
     label: '更早消息',
@@ -98,12 +98,13 @@ export function ChatPage() {
   const crtToggle: Command = { label: crt.on ? '关闭 CRT 效果' : '开启 CRT 效果', run: crt.toggle }
   const snowToggle: Command = { label: snow.on ? '关闭下雪' : '开启下雪', run: snow.toggle }
 
-  const fnKeys = inRoom ? [notice, music, older, redial, leave] : [about, music]
+  const fnKeys = inRoom ? [notice, music, older, redial, leave] : [about]
   useHotkeys(fnKeys)
   const menus: Menu[] = [
     { label: '连接', accessKey: 'C', items: [redial, leave] },
     { label: '查看', accessKey: 'V', items: CHRISTMAS ? [crtToggle, snowToggle] : [crtToggle] },
-    { label: '音乐', accessKey: 'M', items: [music] },
+    // The login screen is silent, so the music controls come with the room.
+    ...(inRoom ? [{ label: '音乐', accessKey: 'M', items: bgm.hasPlaylist ? [music, previousTrack, nextTrack] : [music] }] : []),
     { label: '帮助', accessKey: 'H', items: inRoom ? [notice, about] : [about] },
   ]
 
@@ -118,14 +119,14 @@ export function ChatPage() {
           online={state.online}
           hours={state.schedule?.hours}
           playing={playing}
-          onToggleMusic={music.run}
+          onToggleMusic={inRoom ? music.run : undefined}
         />
       }
     >
       <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} onInfo={inRoom ? () => setDialog('info') : undefined} />
       {CHRISTMAS && <Lights />}
       {CHRISTMAS && snow.on && <Snow />}
-      {inRoom ? <Room state={state} user={user} playing={playing} /> : <Splash state={state} onLogin={handleLogin} />}
+      {inRoom ? <Room state={state} user={user} playing={playing} /> : <Splash state={state} onLogin={(name) => chatClient.connect(name)} />}
       <FnKeyBar commands={fnKeys} />
       {dialog === 'notice' && state.welcomeNotice && (
         <Dialog title="「透露」聊天室须知" onClose={() => setDialog(null)}>

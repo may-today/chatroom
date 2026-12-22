@@ -11,7 +11,7 @@ export interface Command {
 
 /**
  * Binds each enabled command's key. Capture phase, so a key that also counts as the
- * first interaction (which starts the music) acts before that listener.
+ * first interaction (which may start the music) acts before that listener.
  */
 export function useHotkeys(commands: Command[]) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {

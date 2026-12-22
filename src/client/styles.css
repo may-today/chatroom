@@ -90,6 +90,38 @@
   }
 }
 
+/* Player sliders: a row of blocks lit up to --fill, with a block cursor. */
+.bbs-range {
+  appearance: none;
+  height: 1.25rem;
+  background:
+    repeating-linear-gradient(to right, transparent 0 6px, #000 6px 8px),
+    linear-gradient(to right, var(--color-ansi-green) var(--fill), #3f3f46 var(--fill));
+  background-size: 100% 8px;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+.bbs-range:disabled {
+  cursor: default;
+}
+.bbs-range:focus-visible {
+  outline: 1px solid var(--color-ansi-cyan);
+}
+.bbs-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 8px;
+  height: 16px;
+  background: #f6f6f6;
+}
+.bbs-range::-moz-range-thumb {
+  width: 8px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: #f6f6f6;
+}
+
 /* Christmas: warm red and pine window chrome. main.tsx adds `xmas` to <html> while CHRISTMAS is on. */
 .xmas {
   --color-desktop: #10301f;

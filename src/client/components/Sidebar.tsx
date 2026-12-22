@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { type CSSProperties, useEffect, useRef, useSyncExternalStore } from 'react'
 import type { ChatMessage } from '../../shared/protocol'
 import { bgm } from '../lib/bgm'
 import type { ChatLine, ChatState } from '../lib/chat-client'
@@ -98,13 +98,15 @@ function HoursBar({ from, to, now, timeZone }: { from: number; to: number; now: 
   )
 }
 
-/** Track, position and a two-row block spectrum drawn straight into the DOM at ~15 fps while playing. */
+/** The music player: track, seek bar, buttons and volume, with a two-row spectrum drawn straight into the DOM at ~15 fps. */
 function MusicPane({ playing }: { playing: boolean }) {
   const topRef = useRef<HTMLSpanElement>(null)
   const bottomRef = useRef<HTMLSpanElement>(null)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  useNow(playing ? 1000 : null)
-  const position = bgm.position()
+  const title = useSyncExternalStore(bgm.subscribe, bgm.title)
+  const position = useSyncExternalStore(bgm.subscribe, bgm.position)
+  const duration = useSyncExternalStore(bgm.subscribe, bgm.duration)
+  const volume = useSyncExternalStore(bgm.subscribe, bgm.volume)
 
   useEffect(() => {
     const top = topRef.current
@@ -137,22 +139,71 @@ function MusicPane({ playing }: { playing: boolean }) {
 
   return (
     <Box title="正在播放" className={`${PANE} text-sm`}>
-      <p>透露 - 五月天（8bit）</p>
+      <p>{title}（8bit）</p>
       <p aria-hidden="true" className="my-2 font-mono text-xl leading-none text-ansi-green">
         <span ref={topRef}>{SPECTRUM_IDLE[0]}</span>
         {'\n'}
         <span ref={bottomRef}>{SPECTRUM_IDLE[1]}</span>
       </p>
-      <p className="flex justify-between">
-        <span>
-          {playing ? '▶' : '‖'} {position ? formatDuration(position.current * 1000).slice(3) : '00:00'} /{' '}
-          {position && Number.isFinite(position.duration) ? formatDuration(position.duration * 1000).slice(3) : '--:--'}
-        </span>
-        <span className="hidden text-zinc-500 sm:inline">F2 {playing ? '暂停' : '播放'}</span>
+      <input
+        type="range"
+        aria-label="播放进度"
+        aria-valuetext={`${formatTrackTime(position)} / ${formatTrackTime(duration)}`}
+        className="bbs-range w-full"
+        min={0}
+        max={duration || 1}
+        value={position}
+        disabled={duration === 0}
+        style={rangeFill(duration ? position / duration : 0)}
+        onChange={(event) => bgm.seek(event.target.valueAsNumber)}
+      />
+      <p className="flex justify-between text-zinc-400">
+        <span>{formatTrackTime(position)}</span>
+        <span>{duration ? formatTrackTime(duration) : '--:--'}</span>
       </p>
+      <div className="mt-1 flex items-center gap-1">
+        {bgm.hasPlaylist && <PlayerButton label="上一首" glyph="|◀" onClick={() => bgm.previous()} />}
+        <PlayerButton label={playing ? '暂停' : '播放'} glyph={playing ? '‖' : '▶'} onClick={() => bgm.toggle()} />
+        {bgm.hasPlaylist && <PlayerButton label="下一首" glyph="▶|" onClick={() => bgm.next()} />}
+        {bgm.canSetVolume && (
+          <label className="ml-auto flex min-w-0 items-center gap-2">
+            <span className="shrink-0">音量</span>
+            <input
+              type="range"
+              className="bbs-range w-16 min-w-0"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              style={rangeFill(volume)}
+              onChange={(event) => bgm.setVolume(event.target.valueAsNumber)}
+            />
+          </label>
+        )}
+      </div>
     </Box>
   )
 }
+
+function PlayerButton({ label, glyph, onClick }: { label: string; glyph: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className="min-h-11 min-w-11 cursor-pointer whitespace-nowrap px-1 font-mono text-ansi-cyan hover:bg-ansi-cyan hover:text-black focus-visible:bg-ansi-cyan focus-visible:text-black focus-visible:outline-none lg:min-h-7 lg:min-w-8"
+      onClick={onClick}
+    >
+      {glyph}
+    </button>
+  )
+}
+
+/** "01:51" */
+const formatTrackTime = (seconds: number) => formatDuration(seconds * 1000).slice(3)
+
+/** How much of a `.bbs-range` track is lit. */
+const rangeFill = (fraction: number) => ({ '--fill': `${fraction * 100}%` }) as CSSProperties
 
 function SpeakersPane({ lines }: { lines: ChatLine[] }) {
   const now = useNow(15_000)
