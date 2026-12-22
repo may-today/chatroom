@@ -4,7 +4,7 @@ import { useMediaQuery } from '../lib/use-media-query'
 /** Screen pixels per snow pixel: the canvas is drawn this much smaller and scaled up, blocky. */
 const SNOW_PIXEL = 3
 /** Snow pixels of screen area per flake. */
-const SNOW_AREA_PER_FLAKE = 900
+const SNOW_AREA_PER_FLAKE = 1400
 /** A choppy frame rate, like an old game. */
 const SNOW_FRAME_MS = 60
 const SNOW_COLORS = ['#ffffff', '#dfe8ff', '#b8c8e8']
@@ -19,7 +19,7 @@ interface Flake {
   color: string
 }
 
-/** Pixel snow falling over the whole window; nothing under reduced motion. */
+/** Light pixel snow drifting down over the whole window; nothing under reduced motion. */
 export function Snow() {
   const ref = useRef<HTMLCanvasElement>(null)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -34,7 +34,7 @@ export function Snow() {
     const spawn = (y: number): Flake => ({
       x: Math.random() * width,
       y,
-      speed: 0.4 + Math.random() * 0.8,
+      speed: 0.2 + Math.random() * 0.4,
       phase: Math.random() * Math.PI * 2,
       shape: Math.random() < 0.6 ? 0 : Math.random() < 0.6 ? 1 : 2,
       color: SNOW_COLORS[Math.floor(Math.random() * SNOW_COLORS.length)],
@@ -57,7 +57,7 @@ export function Snow() {
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i]
         f.y += f.speed
-        f.phase += 0.05
+        f.phase += 0.03
         if (f.y > height + 2) flakes[i] = spawn(-2)
         const x = Math.round(f.x + Math.sin(f.phase) * 3)
         const y = Math.round(f.y)
@@ -78,28 +78,34 @@ export function Snow() {
   }, [reducedMotion])
 
   return (
-    <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-10 h-full w-full opacity-80 [image-rendering:pixelated]" />
+    <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-10 h-full w-full opacity-60 [image-rendering:pixelated]" />
   )
 }
 
-const BULB_COLORS = ['text-ansi-red', 'text-ansi-green', 'text-ansi-yellow', 'text-ansi-blue']
+/** Warm bulbs, like old incandescent fairy lights. */
+const BULB_COLORS = ['text-[#ffb347]', 'text-[#ff7a5c]', 'text-[#ffe3a3]', 'text-[#9fd98a]']
 const BULBS = 80
+/** Each light starts its slow twinkle at its own point, so the string glimmers instead of flashing. */
+const twinkle = (i: number) => ({ animationDelay: `${-((i * 1.37) % 4)}s` })
 
-/** A string of blinking bulbs under the BBS header; odd and even bulbs take turns. */
+/** A string of softly twinkling bulbs under the BBS header. */
 export function Lights() {
   return (
-    <div aria-hidden="true" className="overflow-hidden whitespace-nowrap px-1 font-mono text-xs leading-tight text-zinc-600">
+    <div aria-hidden="true" className="overflow-hidden whitespace-nowrap px-1 font-mono text-xs leading-tight text-zinc-700">
       {Array.from({ length: BULBS }, (_, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row
         <span key={i}>
-          ─<span className={`${BULB_COLORS[i % BULB_COLORS.length]} ${i % 2 ? 'xmas-blink-alt' : 'xmas-blink'}`}>●</span>
+          ─
+          <span className={`${BULB_COLORS[i % BULB_COLORS.length]} xmas-twinkle`} style={twinkle(i)}>
+            ●
+          </span>
         </span>
       ))}
     </div>
   )
 }
 
-/** The tree in ASCII: `*` needles, `o` and `@` ornaments that blink in turn, a star and a trunk. */
+/** The tree in ASCII: `*` needles, `o` and `@` ornaments that twinkle, a star, a trunk and two presents. */
 const TREE = [
   '     ★     ',
   '     *     ',
@@ -108,16 +114,19 @@ const TREE = [
   '  *o***o*  ',
   ' ***@*@*** ',
   '*o*******o*',
-  '    |||    ',
+  '[+] ||| [+]',
 ]
 
 const TREE_CHAR: Record<string, string> = {
-  '★': 'text-ansi-yellow',
+  '★': 'text-[#ffd76a] xmas-twinkle',
   '*': 'text-ansi-green',
-  o: 'text-ansi-red xmas-blink',
-  '@': 'text-ansi-yellow xmas-blink-alt',
+  o: 'text-[#ff7a5c] xmas-twinkle',
+  '@': 'text-[#ffb347] xmas-twinkle',
   '|': 'text-[#b07040]',
+  '+': 'text-ansi-yellow',
 }
+/** The presents' wrapping: red on the left, blue on the right. */
+const wrap = (x: number) => (x < 5 ? 'text-ansi-red' : 'text-ansi-blue')
 
 export function Tree() {
   return (
@@ -125,10 +134,17 @@ export function Tree() {
       {TREE.map((row, y) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed art
         <span key={y} className="block">
-          {[...row].map((ch, x) =>
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed art
-            TREE_CHAR[ch] ? <span key={x} className={TREE_CHAR[ch]}>{ch}</span> : ch,
-          )}
+          {[...row].map((ch, x) => {
+            const color = ch === '[' || ch === ']' ? wrap(x) : TREE_CHAR[ch]
+            return color ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed art
+              <span key={x} className={color} style={color.includes('twinkle') ? twinkle(x * 7 + y * 3) : undefined}>
+                {ch}
+              </span>
+            ) : (
+              ch
+            )
+          })}
         </span>
       ))}
     </pre>

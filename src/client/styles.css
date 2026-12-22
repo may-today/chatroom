@@ -90,28 +90,35 @@
   }
 }
 
-/* Christmas: red and green window chrome. main.tsx adds `xmas` to <html> while CHRISTMAS is on. */
+/* Christmas: warm red and pine window chrome. main.tsx adds `xmas` to <html> while CHRISTMAS is on. */
 .xmas {
-  --color-desktop: #0f3d2a;
-  --color-win-select: #800000;
-  --color-bbs-bar: #8c1b1b;
+  --color-desktop: #10301f;
+  --color-win-select: #7a1f1f;
+  --color-bbs-bar: #7a1f1f;
 }
 .xmas .win-title {
-  background: linear-gradient(90deg, #800000, #1f7a3a);
+  background: linear-gradient(90deg, #7a1f1f, #a8642c);
+}
+/* Firelight: a warm glow rising from the bottom of the desktop. */
+@media (min-width: 40rem) {
+  .xmas .sm\:bg-desktop {
+    background-image: radial-gradient(ellipse 90% 60% at 50% 115%, rgb(255 150 70 / 0.28), transparent 70%);
+  }
 }
 
-/* Christmas lights: two sets of bulbs blinking in turn, in hard steps. */
-@keyframes xmas-blink {
+/* Christmas lights: each bulb glows and slowly dims on its own delay. */
+.xmas-twinkle {
+  text-shadow: 0 0 4px currentColor;
+}
+@keyframes xmas-twinkle {
   50% {
-    opacity: 0.2;
+    opacity: 0.35;
+    text-shadow: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .xmas-blink {
-    animation: xmas-blink 1.2s steps(1) infinite;
-  }
-  .xmas-blink-alt {
-    animation: xmas-blink 1.2s steps(1) -0.6s infinite;
+  .xmas-twinkle {
+    animation: xmas-twinkle 4s ease-in-out infinite;
   }
 }
 
