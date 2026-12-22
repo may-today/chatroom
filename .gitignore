@@ -32,3 +32,6 @@ server/*.list
 .dev.vars*
 !.dev.vars.example
 .cloudflare
+
+# Amp orb portal state, generated per orb
+.amp/portals/

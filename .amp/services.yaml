@@ -1,0 +1,7 @@
+services:
+  chatroom:
+    # cf dev: Vite + the Workers runtime; the room is always open in dev.
+    command: npx cf dev --host 0.0.0.0 --port "$PORT"
+    health: /api/online
+    portal:
+      title: Chatroom

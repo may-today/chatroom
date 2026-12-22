@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Prepares an Amp orb: dependencies from bun.lock and local Worker secrets for `bun run dev`.
+# The orb image already ships Bun and Node. Runs again on stale snapshots, so every step is idempotent.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() {
+  local start=$SECONDS
+  echo "==> $1"
+  shift
+  "$@"
+  echo "    done in $((SECONDS - start))s"
+}
+
+step "bun install" bun install --frozen-lockfile
+# Dev-only ADMIN_TOKEN; never overwrite a .dev.vars someone edited.
+step ".dev.vars" bash -c '[ -f .dev.vars ] || cp -- .dev.vars.example .dev.vars'
