@@ -90,6 +90,31 @@
   }
 }
 
+/* Christmas: red and green window chrome. main.tsx adds `xmas` to <html> while CHRISTMAS is on. */
+.xmas {
+  --color-desktop: #0f3d2a;
+  --color-win-select: #800000;
+  --color-bbs-bar: #8c1b1b;
+}
+.xmas .win-title {
+  background: linear-gradient(90deg, #800000, #1f7a3a);
+}
+
+/* Christmas lights: two sets of bulbs blinking in turn, in hard steps. */
+@keyframes xmas-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xmas-blink {
+    animation: xmas-blink 1.2s steps(1) infinite;
+  }
+  .xmas-blink-alt {
+    animation: xmas-blink 1.2s steps(1) -0.6s infinite;
+  }
+}
+
 :root {
   font-family: var(--font-bbs);
   color-scheme: dark;

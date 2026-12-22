@@ -4,7 +4,9 @@ import { bgm } from '../lib/bgm'
 import type { ChatLine, ChatState } from '../lib/chat-client'
 import { formatClock, formatDuration, useNow } from '../lib/time'
 import { useMediaQuery } from '../lib/use-media-query'
+import { CHRISTMAS } from '../lib/holiday'
 import { Box } from './Box'
+import { Tree } from './Christmas'
 import { MAYDAY_LOGO } from './HeroInfo'
 import { Username } from './Username'
 
@@ -28,6 +30,12 @@ export function Sidebar({ state, playing }: { state: ChatState; playing: boolean
         </pre>
         <p className="mt-1 text-ansi-green">Since 1997.3.29</p>
       </div>
+      {CHRISTMAS && (
+        <div className="flex flex-col items-center text-sm">
+          <Tree />
+          <p className="mt-1 text-ansi-red">Merry Christmas</p>
+        </div>
+      )}
       <StationInfo state={state} playing={playing} />
     </aside>
   )
