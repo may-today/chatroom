@@ -15,11 +15,11 @@ import {
   type ServerFrame,
 } from '../shared/protocol'
 import { describeOpenHours, isOpen, nextTransition, parseOpenHours, previousTransition, type OpenHours } from './hours'
-import { createKeywordModerator, type Moderator } from './moderation'
+import { createModerator, RESERVED_FALLBACK, type Moderator } from './moderation'
 import { KeyedRateLimiter, TokenBucket } from './rate-limit'
+import { createTmsCheck } from './tms'
 
 const RESERVED_NAMES: Record<string, true> = { guest: true, admin: true, root: true }
-const RESERVED_FALLBACK = '胡萝卜'
 const MAX_CONNECTIONS_PER_IP = 8
 /** Per-IP budget shared by all connections behind one address (NAT-friendly), on top of the per-connection cooldown. */
 const IP_BURST = 5
@@ -49,6 +49,7 @@ type MessageRow = { seq: number; ts: number; name: string; suffix: string; color
 export class ChatRoom extends DurableObject<Env> {
   private readonly hours: OpenHours | null
   private readonly moderator: Moderator
+  private readonly joinLimiter?: KeyedRateLimiter
   private readonly ipLimiter = new KeyedRateLimiter(IP_BURST, IP_PER_SECOND)
   private readonly broadcastBucket: TokenBucket
   private onlineTimer: number | undefined
@@ -58,7 +59,10 @@ export class ChatRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.hours = parseOpenHours(env.OPEN_HOURS, env.TIMEZONE)
-    this.moderator = createKeywordModerator(() => this.keywords)
+    const tmsCheck = createTmsCheck(env)
+    this.moderator = createModerator(() => this.keywords, tmsCheck)
+    // Rejected names also cost a TMS request and never count towards the socket limit.
+    if (tmsCheck) this.joinLimiter = new KeyedRateLimiter(MAX_CONNECTIONS_PER_IP, 1)
     const perSecond = Math.max(1, Number(env.MAX_BROADCAST_PER_SEC) || 5)
     this.broadcastBucket = new TokenBucket(perSecond, perSecond)
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS keywords (word TEXT PRIMARY KEY)')
@@ -82,23 +86,24 @@ export class ChatRoom extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair())
     const response = new Response(null, { status: 101, webSocket: client })
 
-    const name = resolveName(params.get('name'))
-    const peers = this.members()
-    const rejection: [ErrorCode, string] | null = !name
-      ? ['invalid_name', '请输入代号']
-      : !(await this.moderator.allowName(name))
-        ? ['invalid_name', '这个代号不合适，换一个吧']
-        : peers.filter((p) => p.att.ip === ip).length >= MAX_CONNECTIONS_PER_IP
-          ? ['too_many_connections', '同一网络的连接太多了，稍后再试']
-          : null
-    if (rejection) {
+    const reject = (code: ErrorCode, message: string) => {
       // Plain accept: the socket is closed right away, so it never joins the hibernatable set.
       server.accept()
-      this.send(server, { t: 'error', code: rejection[0], message: rejection[1] })
-      server.close(CLOSE_REJECTED, rejection[0])
+      this.fail(server, code, message)
+      server.close(CLOSE_REJECTED, code)
       return response
     }
 
+    const name = resolveName(params.get('name'))
+    if (!name) return reject('invalid_name', '请输入代号')
+    if (this.joinLimiter && !this.joinLimiter.tryTake(ip)) return reject('too_many_connections', '连接太频繁，稍后再试')
+    if (!(await this.moderator.allowName(name))) return reject('invalid_name', '这个代号不合适，换一个吧')
+
+    // Other joins can complete during the remote check. Allocate suffixes from the current set.
+    const peers = this.members()
+    if (peers.filter((p) => p.att.ip === ip).length >= MAX_CONNECTIONS_PER_IP) {
+      return reject('too_many_connections', '同一网络的连接太多了，稍后再试')
+    }
     this.ctx.acceptWebSocket(server)
     const user: ChatUser = {
       name,
@@ -137,6 +142,8 @@ export class ChatRoom extends DurableObject<Env> {
     // Claim the cooldown before awaiting moderation so concurrent frames from this socket can't slip through.
     ws.serializeAttachment({ ...att, lastSayAt: now } satisfies Attachment)
     const verdict = await this.moderator.checkMessage(text, att.user)
+    // The closing alarm may have cleared history while TMS was in flight.
+    if (!isOpen(this.hours, Date.now())) return this.fail(ws, 'closed', '「透露」聊天室打烊中')
 
     if (verdict.action === 'shadow') {
       this.send(ws, { t: 'msg', msg: { seq: 0, ts: now, user: att.user, text } })
@@ -149,7 +156,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const msg = this.store(now, att.user, verdict.action === 'mask' ? verdict.text : text)
     this.broadcast({ t: 'msg', msg })
-    log(verdict.action, att, text, msg.seq)
+    log(verdict.action, att, msg.text, msg.seq)
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {

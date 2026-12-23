@@ -14,7 +14,7 @@
 
 ```sh
 bun install
-cp .dev.vars.example .dev.vars   # local ADMIN_TOKEN
+cp .dev.vars.example .dev.vars   # local ADMIN_TOKEN and optional Tencent credentials
 bun run dev                      # cf dev: Vite + Workers runtime; the room is always open in dev
 bun run check                    # generate Worker types, type-check
 bun test
@@ -24,9 +24,10 @@ bun test
 
 ## Deploy
 
+Set `ADMIN_TOKEN`, `TMS_SECRET_ID` and `TMS_SECRET_KEY` as encrypted secrets for the `mayday-chatroom` Worker in the [Cloudflare dashboard](https://developers.cloudflare.com/workers/configuration/secrets/#secrets-on-deployed-workers). Keep credentials out of source control.
+
 ```sh
 npx cf auth login
-npx cf workers secrets put ADMIN_TOKEN
 bun run deploy
 ```
 
@@ -40,6 +41,19 @@ Set in `cloudflare.config.ts`:
 | `TIMEZONE` | `Asia/Shanghai` | IANA zone for `OPEN_HOURS` |
 | `MAX_BROADCAST_PER_SEC` | `5` | Room-wide cap on broadcast messages per second |
 | `ADMIN_TOKEN` | secret | Bearer token for the admin API; admin is disabled while empty |
+| `TMS_SECRET_ID`, `TMS_SECRET_KEY` | secrets | Tencent Cloud credentials with permission to call [TextModeration](https://cloud.tencent.com/document/api/1124/51860) |
+| `TMS_ENDPOINT` | `tms.tencentcloudapi.com` | Tencent API hostname only. Requests use the Shanghai region (`ap-shanghai`). |
+| `TMS_BIZ_TYPE` | `1804785031088967680` | Optional Tencent moderation policy ID. Leave empty to omit `BizType`. |
+
+### Moderation
+
+Local keywords run first. Matching names are rejected and matching messages are echoed only to the sender. Neither is submitted to Tencent.
+
+With both credentials set, the Worker sends normalized names (except `胡萝卜`) and messages of at least four UTF-16 code units to TMS. It sends no IP address or user ID in the payload. To limit paid name checks, each IP can make a burst of eight join attempts, refilling at one per second.
+
+- `Pass` allows the name or message.
+- `Review` and `Block` reject the name or replace the message with `***` in broadcasts, history and chat logs.
+- Missing credentials, API errors, unexpected responses and a three-second timeout leave only the local keyword filter in effect. Check Worker logs for `[TMS]` warnings if moderation appears inactive.
 
 ## HTTP API
 

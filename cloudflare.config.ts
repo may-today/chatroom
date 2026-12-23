@@ -20,6 +20,11 @@ export default defineConfig(({ mode }) => ({
       MAX_BROADCAST_PER_SEC: bindings.text('5'),
       // Bearer token for /api/admin/* (keyword list, message removal); admin is disabled while empty.
       ADMIN_TOKEN: bindings.secret(),
+      // Tencent Text Moderation. Leave both secrets empty for keyword-only local development.
+      TMS_SECRET_ID: bindings.secret(),
+      TMS_SECRET_KEY: bindings.secret(),
+      TMS_ENDPOINT: bindings.text('tms.tencentcloudapi.com'),
+      TMS_BIZ_TYPE: bindings.text('1804785031088967680'),
     },
     exports: {
       ChatRoom: exports.durableObject({ storage: 'sqlite' }),

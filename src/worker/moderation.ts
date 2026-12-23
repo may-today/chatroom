@@ -7,7 +7,8 @@ import type { ChatUser } from '../shared/protocol'
  */
 export type MessageVerdict = { action: 'pass' } | { action: 'mask'; text: string } | { action: 'shadow' }
 
-/** Moderation pipeline seam; async so a remote service (e.g. Tencent TMS) can be plugged in later. */
+export const RESERVED_FALLBACK = '胡萝卜'
+
 export interface Moderator {
   allowName(name: string): Promise<boolean>
   checkMessage(text: string, user: ChatUser): Promise<MessageVerdict>
@@ -18,18 +19,22 @@ export function parseKeywords(text: string): string[] {
   return [...new Set(text.split(/[\n,]/).map((k) => k.trim().toLowerCase()).filter(Boolean))]
 }
 
-/** Case-insensitive substring match against the current keyword list (read on every check, so edits apply live). */
-export function createKeywordModerator(keywords: () => readonly string[]): Moderator {
+/** Check live keywords first. Only send eligible text to Tencent, never user metadata. */
+export function createModerator(keywords: () => readonly string[], tmsCheck?: (text: string) => Promise<boolean>): Moderator {
   const hit = (value: string) => {
     const lower = value.toLowerCase()
     return keywords().some((k) => lower.includes(k))
   }
   return {
     async allowName(name) {
-      return !hit(name)
+      if (hit(name)) return false
+      return !tmsCheck || name === RESERVED_FALLBACK || tmsCheck(name)
     },
     async checkMessage(text) {
-      return hit(text) ? { action: 'shadow' } : { action: 'pass' }
+      if (hit(text)) return { action: 'shadow' }
+      // Preserve the original server's threshold (JS string length, in UTF-16 code units).
+      if (tmsCheck && text.length >= 4 && !(await tmsCheck(text))) return { action: 'mask', text: '***' }
+      return { action: 'pass' }
     },
   }
 }

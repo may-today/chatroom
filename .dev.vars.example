@@ -1,2 +1,5 @@
 # Local secrets for `bun run dev`; copy to .dev.vars
 ADMIN_TOKEN=change-me
+# Optional for local development. Set both to enable Tencent TMS.
+TMS_SECRET_ID=
+TMS_SECRET_KEY=
