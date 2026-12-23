@@ -26,15 +26,27 @@ describe('moderation', () => {
     expect(check).toHaveBeenCalledTimes(1)
   })
 
-  test('the fallback name and short messages skip TMS, short names do not', async () => {
-    const check = mock(async () => false)
+  test('TMS checks every name, including the fallback name and single characters', async () => {
+    const check = mock(async (_text: string) => false)
     const moderator = createModerator(() => [], check)
-    expect(await moderator.allowName('胡萝卜')).toBe(true)
-    expect(await moderator.checkMessage('一二三', user)).toEqual({ action: 'pass' })
+    for (const name of ['一', '胡萝卜', '🎄']) {
+      expect(await moderator.allowName(name)).toBe(false)
+      expect(check).toHaveBeenCalledWith(name)
+    }
+  })
+
+  test('TMS checks messages from two Unicode code points, local keywords apply even to one', async () => {
+    const check = mock(async (_text: string) => false)
+    const moderator = createModerator(() => ['禁'], check)
+    expect(await moderator.checkMessage('禁', user)).toEqual({ action: 'shadow' })
+    for (const text of ['一', '🎄', '!']) {
+      expect(await moderator.checkMessage(text, user)).toEqual({ action: 'pass' })
+    }
     expect(check).not.toHaveBeenCalled()
-    expect(await moderator.allowName('一')).toBe(false)
-    expect(await moderator.checkMessage('一二三四', user)).toEqual({ action: 'mask', text: '***' })
-    expect(check).toHaveBeenCalledTimes(2)
+    for (const text of ['你好', '🎄!', '一二三', '一二三四']) {
+      expect(await moderator.checkMessage(text, user)).toEqual({ action: 'mask', text: '***' })
+      expect(check).toHaveBeenCalledWith(text)
+    }
   })
 
   test('empty credentials leave keyword filtering active', async () => {

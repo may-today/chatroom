@@ -49,7 +49,7 @@ Set in `cloudflare.config.ts`:
 
 Local keywords run first. Matching names are rejected and matching messages are echoed only to the sender. Neither is submitted to Tencent.
 
-With both credentials set, the Worker sends normalized names (except `胡萝卜`) and messages of at least four UTF-16 code units to TMS. It sends no IP address or user ID in the payload. To limit paid name checks, each IP can make a burst of eight join attempts, refilling at one per second.
+With both credentials set, the Worker sends all names (including `胡萝卜`) and messages of at least two Unicode code points to TMS after normalization and local checks. It sends no IP address or user ID in the payload. To limit paid name checks, each IP can make a burst of eight join attempts, refilling at one per second.
 
 - `Pass` allows the name or message.
 - `Review` and `Block` reject the name or replace the message with `***` in broadcasts, history and chat logs.

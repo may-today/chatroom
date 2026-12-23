@@ -15,11 +15,12 @@ import {
   type ServerFrame,
 } from '../shared/protocol'
 import { describeOpenHours, isOpen, nextTransition, parseOpenHours, previousTransition, type OpenHours } from './hours'
-import { createModerator, RESERVED_FALLBACK, type Moderator } from './moderation'
+import { createModerator, type Moderator } from './moderation'
 import { KeyedRateLimiter, TokenBucket } from './rate-limit'
 import { createTmsCheck } from './tms'
 
 const RESERVED_NAMES: Record<string, true> = { guest: true, admin: true, root: true }
+const RESERVED_FALLBACK = '胡萝卜'
 const MAX_CONNECTIONS_PER_IP = 8
 /** Per-IP budget shared by all connections behind one address (NAT-friendly), on top of the per-connection cooldown. */
 const IP_BURST = 5
