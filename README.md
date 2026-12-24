@@ -37,7 +37,7 @@ Set in `cloudflare.config.ts`:
 
 | Binding | Default | Meaning |
 | --- | --- | --- |
-| `OPEN_HOURS` | `10-2` (`""` in dev) | Open ranges in `TIMEZONE` local hours, e.g. `23-4` or `12-14,20-24`; empty = always open. History is cleared each time the room closes. |
+| `OPEN_HOURS` | `9-2` (`""` in dev) | Open ranges in `TIMEZONE` local hours, e.g. `23-4` or `12-14,20-24`; empty = always open. History is cleared each time the room closes. |
 | `TIMEZONE` | `Asia/Shanghai` | IANA zone for `OPEN_HOURS` |
 | `MAX_BROADCAST_PER_SEC` | `5` | Room-wide cap on broadcast messages per second |
 | `ADMIN_TOKEN` | secret | Bearer token for the admin API; admin is disabled while empty |

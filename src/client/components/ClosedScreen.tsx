@@ -39,12 +39,11 @@ export function ClosedScreen({ nextChange, hours, timeZone }: ClosedScreenProps)
           </p>
         </>
       )}
-      <div className="mt-2 text-sm text-zinc-400">
-        {hours && <p>每天 {hours} 营业 · 打烊时清空全部留言</p>}
-        <p>
-          等不及？在终端里试试 <code className="text-ansi-cyan">curl {location.origin}/toulou</code>
+      {hours && (
+        <p className="mt-2 text-sm text-zinc-400">
+          营业时间：每天 <span className="text-ansi-cyan">{hours}</span>
         </p>
-      </div>
+      )}
     </Box>
   )
 }

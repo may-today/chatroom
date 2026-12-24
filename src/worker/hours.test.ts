@@ -28,6 +28,16 @@ describe('opening hours', () => {
     expect(previousTransition(parseOpenHours('0-24', 'Asia/Shanghai'), Date.now())).toBeNull()
   })
 
+  test('the production schedule 9-2 opens at 09:00 and closes at 02:00', () => {
+    const prod = parseOpenHours('9-2', 'Asia/Shanghai')
+    expect(isOpen(prod, shanghai('2026-12-20T01:59:59'))).toBe(true)
+    expect(isOpen(prod, shanghai('2026-12-20T02:00:00'))).toBe(false)
+    expect(isOpen(prod, shanghai('2026-12-20T08:59:59'))).toBe(false)
+    expect(isOpen(prod, shanghai('2026-12-20T09:00:00'))).toBe(true)
+    expect(nextTransition(prod, shanghai('2026-12-20T03:00:00'))).toBe(shanghai('2026-12-20T09:00:00'))
+    expect(describeOpenHours(prod)).toBe('09:00–02:00')
+  })
+
   test('multiple ranges and a range ending at 24', () => {
     const split = parseOpenHours('12-14, 20-24', 'Asia/Shanghai')
     expect(isOpen(split, shanghai('2026-12-19T13:30:00'))).toBe(true)
