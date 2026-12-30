@@ -9,6 +9,7 @@ import {
   type ChatUser,
   type ClientFrame,
   type ErrorCode,
+  type Firework,
   type HistoryPage,
   type RoomPhase,
   type RoomStatus,
@@ -25,6 +26,12 @@ const MAX_CONNECTIONS_PER_IP = 8
 /** Per-IP budget shared by all connections behind one address (NAT-friendly), on top of the per-connection cooldown. */
 const IP_BURST = 5
 const IP_PER_SECOND = 0.5
+/** Everyone one address may connect can set one off together; steady fire is slower. */
+const FIREWORK_IP_BURST = MAX_CONNECTIONS_PER_IP
+const FIREWORK_IP_PER_SECOND = 1
+/** Fireworks go out in batches, so the frame rate stays flat however many people join in. */
+const FIREWORK_BATCH_MS = 250
+const FIREWORK_BATCH_SIZE = 5
 const MAX_FRAME_LENGTH = 1024
 const MAX_STORED_MESSAGES = 2000
 const TRIM_EVERY_INSERTS = 100
@@ -53,6 +60,12 @@ export class ChatRoom extends DurableObject<Env> {
   private readonly joinLimiter?: KeyedRateLimiter
   private readonly ipLimiter = new KeyedRateLimiter(IP_BURST, IP_PER_SECOND)
   private readonly broadcastBucket: TokenBucket
+  /** One to spare, so network jitter never makes a client that keeps the cooldown look early. */
+  private readonly fireworkUserLimiter = new KeyedRateLimiter(2, 1000 / LIMITS.fireworkCooldownMs)
+  private readonly fireworkIpLimiter = new KeyedRateLimiter(FIREWORK_IP_BURST, FIREWORK_IP_PER_SECOND)
+  /** Waiting to be shown to the room, oldest first: at most one per user (by userId), so everyone gets a turn. */
+  private readonly fireworkQueue = new Map<string, Firework>()
+  private fireworkTimer: number | undefined
   private onlineTimer: number | undefined
   private insertsSinceTrim = 0
   private keywords: string[]
@@ -131,6 +144,7 @@ export class ChatRoom extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as Attachment | null
     const frame = parseClientFrame(raw)
     if (!att || !frame) return
+    if (frame.t === 'firework') return this.launchFirework(ws, att)
     const text = normalize(frame.text, LIMITS.messageMaxLength)
     if (!text) return
 
@@ -158,6 +172,34 @@ export class ChatRoom extends DurableObject<Env> {
     const msg = this.store(now, att.user, verdict.action === 'mask' ? verdict.text : text)
     this.broadcast({ t: 'msg', msg })
     log(verdict.action, att, msg.text, msg.seq)
+  }
+
+  /** The sender sees it at once; the room does too, unless a crowd is queueing. */
+  private launchFirework(ws: WebSocket, { user, ip }: Attachment) {
+    const now = Date.now()
+    if (!isOpen(this.hours, now)) return this.fail(ws, 'closed', '「透露」聊天室打烊中')
+    if (!this.fireworkUserLimiter.tryTake(userId(user), now) || !this.fireworkIpLimiter.tryTake(ip, now)) {
+      return this.fail(ws, 'rate_limited', '烟花放得太快了，稍后再试')
+    }
+    const firework: Firework = { user, seed: Math.floor(Math.random() * 2 ** 32) }
+    this.send(ws, { t: 'fireworks', list: [firework] })
+    if (!this.fireworkQueue.has(userId(user))) this.fireworkQueue.set(userId(user), firework)
+    if (this.fireworkTimer === undefined) this.flushFireworks()
+  }
+
+  /** Shows the room the next batch, and keeps going until the queue is empty. */
+  private flushFireworks() {
+    this.fireworkTimer = undefined
+    if (!isOpen(this.hours, Date.now())) this.fireworkQueue.clear()
+    if (this.fireworkQueue.size === 0) return
+    const batch = new Map([...this.fireworkQueue].slice(0, FIREWORK_BATCH_SIZE))
+    for (const id of batch.keys()) this.fireworkQueue.delete(id)
+    const list = [...batch.values()]
+    // Senders have already seen their own.
+    this.broadcast({ t: 'fireworks', list }, (user) =>
+      batch.has(userId(user)) ? { t: 'fireworks', list: list.filter((f) => f !== batch.get(userId(user))) } : null,
+    )
+    this.fireworkTimer = setTimeout(() => this.flushFireworks(), FIREWORK_BATCH_MS)
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -305,11 +347,13 @@ export class ChatRoom extends DurableObject<Env> {
     }, ONLINE_BROADCAST_DELAY_MS)
   }
 
-  private broadcast(frame: ServerFrame) {
+  /** `override` may return a different frame for some users. */
+  private broadcast(frame: ServerFrame, override?: (user: ChatUser) => ServerFrame | null) {
     const data = JSON.stringify(frame)
-    for (const { ws } of this.members()) {
+    for (const { ws, att } of this.members()) {
+      const own = override?.(att.user)
       try {
-        ws.send(data)
+        ws.send(own ? JSON.stringify(own) : data)
       } catch {
         // Socket is closing; webSocketClose will clean it up.
       }
@@ -329,8 +373,10 @@ export class ChatRoom extends DurableObject<Env> {
   }
 }
 
+const userId = (user: ChatUser) => `${user.name}#${user.suffix}`
+
 function log(action: string, att: Attachment, text: string, seq?: number) {
-  console.log(JSON.stringify({ evt: 'say', action, seq, ip: att.ip, user: `${att.user.name}#${att.user.suffix}`, text }))
+  console.log(JSON.stringify({ evt: 'say', action, seq, ip: att.ip, user: userId(att.user), text }))
 }
 
 function normalize(raw: string, maxLength: number): string {
@@ -369,8 +415,9 @@ function parseSeq(value: string | null): number | null {
 
 function parseClientFrame(raw: string): ClientFrame | null {
   try {
-    const frame = JSON.parse(raw) as Partial<ClientFrame> | null
-    return frame?.t === 'say' && typeof frame.text === 'string' ? (frame as ClientFrame) : null
+    const frame = JSON.parse(raw) as { t?: unknown; text?: unknown } | null
+    if (frame?.t === 'firework') return { t: 'firework' }
+    return frame?.t === 'say' && typeof frame.text === 'string' ? { t: 'say', text: frame.text } : null
   } catch {
     return null
   }

@@ -7,6 +7,7 @@ import {
   type ChatMessage,
   type ChatUser,
   type ClientFrame,
+  type Firework,
   type HistoryPage,
   type JoinParams,
   type RoomPhase,
@@ -36,6 +37,8 @@ export interface ChatState {
   loadingOlder: boolean
   /** Epoch ms until which sending is blocked. */
   cooldownUntil: number
+  /** False for a few seconds after setting off a firework. */
+  fireworkReady: boolean
   /** Bounds of the current open/closed period; null when the room never closes (or not loaded yet). */
   lastChange: RoomPhase['lastChange']
   nextChange: RoomPhase['nextChange']
@@ -91,11 +94,13 @@ class ChatClient {
     hasMore: false,
     loadingOlder: false,
     cooldownUntil: 0,
+    fireworkReady: true,
     schedule: null,
     preview: [],
     connectedAt: null,
   }
   private readonly listeners = new Set<() => void>()
+  private readonly fireworkListeners = new Set<(fireworks: Firework[]) => void>()
   private ws: WebSocket | null = null
   private join: JoinParams | null = null
   private lastSeq = 0
@@ -112,6 +117,14 @@ class ChatClient {
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Fireworks are moments rather than state: whoever is listening when one arrives shows it. */
+  onFireworks = (listener: (fireworks: Firework[]) => void) => {
+    this.fireworkListeners.add(listener)
+    return () => {
+      this.fireworkListeners.delete(listener)
+    }
   }
 
   getSnapshot = () => this.state
@@ -173,6 +186,15 @@ class ChatClient {
     this.ws.send(JSON.stringify({ t: 'say', text } satisfies ClientFrame))
     this.update({ cooldownUntil: Date.now() + LIMITS.cooldownMs })
     return true
+  }
+
+  /** Asks the server for a firework; it comes back to everyone, this client included. */
+  launchFirework() {
+    const { roomOpen, fireworkReady } = this.state
+    if (this.ws?.readyState !== WebSocket.OPEN || !roomOpen || !fireworkReady) return
+    this.ws.send(JSON.stringify({ t: 'firework' } satisfies ClientFrame))
+    this.update({ fireworkReady: false })
+    window.setTimeout(() => this.update({ fireworkReady: true }), LIMITS.fireworkCooldownMs)
   }
 
   async loadOlder() {
@@ -242,6 +264,9 @@ class ChatClient {
       }
       case 'del':
         return this.update({ lines: this.state.lines.filter((l) => l.kind !== 'chat' || l.msg.seq !== frame.seq) })
+      case 'fireworks':
+        for (const listener of this.fireworkListeners) listener(frame.list)
+        return
       case 'online':
         return this.update({ online: frame.count })
       case 'status': {

@@ -41,7 +41,7 @@ export function SendBox({ user, status, rejection, roomOpen, cooldownUntil, onSe
   }
 
   return (
-    <form className="flex flex-col px-3 pt-3 pb-2 sm:flex-row sm:items-center" onSubmit={handleSubmit}>
+    <form className="flex flex-col px-3 pt-4 pb-2 sm:pt-3 sm:flex-row sm:items-center" onSubmit={handleSubmit}>
       <label htmlFor="text" className="sm:mr-2">
         <Username user={user} />
         <span className="text-ansi-white ml-2">$</span>

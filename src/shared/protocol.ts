@@ -4,6 +4,8 @@ export const LIMITS = {
   nameMaxLength: 18,
   messageMaxLength: 32,
   cooldownMs: 10_000,
+  /** Between two fireworks from one user. */
+  fireworkCooldownMs: 5_000,
   /** Messages sent in the welcome frame on first join. */
   historyOnJoin: 50,
   /** Max messages per /api/history page. */
@@ -33,6 +35,13 @@ export interface ChatMessage {
   ts: number
   user: ChatUser
   text: string
+}
+
+/** A live-only event: never stored or replayed. */
+export interface Firework {
+  user: ChatUser
+  /** Decides position, shape and sparks, so every screen draws the same firework. */
+  seed: number
 }
 
 export interface HistoryPage {
@@ -66,7 +75,7 @@ export interface JoinParams {
   since?: number
 }
 
-export type ClientFrame = { t: 'say'; text: string }
+export type ClientFrame = { t: 'say'; text: string } | { t: 'firework' }
 
 export type ErrorCode = 'invalid_name' | 'too_many_connections' | 'closed' | 'cooldown' | 'rate_limited' | 'busy'
 
@@ -83,6 +92,7 @@ export type ServerFrame =
     } & RoomPhase)
   | { t: 'msg'; msg: ChatMessage }
   | { t: 'del'; seq: number }
+  | { t: 'fireworks'; list: Firework[] }
   | { t: 'online'; count: number }
   | ({ t: 'status' } & RoomPhase)
   | { t: 'error'; code: ErrorCode; message: string; retryAfterMs?: number }

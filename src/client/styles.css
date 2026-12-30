@@ -154,6 +154,36 @@
   }
 }
 
+/* The phone firework button filling up again while it cools down. */
+@keyframes firework-refill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.firework-refill {
+  animation: firework-refill linear both;
+}
+
+/* Who set a firework off: appears as it bursts (31% ≈ LAUNCH_MS in Fireworks.tsx) and goes out with it. */
+@keyframes firework-label {
+  0%,
+  31% {
+    opacity: 0;
+  }
+  32%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .firework-label {
+    animation: firework-label linear both;
+  }
+}
+
 :root {
   font-family: var(--font-bbs);
   color-scheme: dark;

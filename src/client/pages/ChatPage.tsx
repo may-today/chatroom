@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { About } from '../components/About'
 import { BbsHeader } from '../components/BbsHeader'
 import { Dialog } from '../components/Dialog'
+import { Fireworks } from '../components/Fireworks'
 import { FnKeyBar } from '../components/FnKeyBar'
 import { type Menu, MenuBar } from '../components/MenuBar'
 import { Room } from '../components/Room'
@@ -13,6 +14,7 @@ import { bgm } from '../lib/bgm'
 import { chatClient } from '../lib/chat-client'
 import { type Command, useHotkeys } from '../lib/commands'
 import { useCrtSetting } from '../lib/crt'
+import { useFireworksSetting } from '../lib/fireworks'
 import { CHRISTMAS, useSnowSetting } from '../lib/holiday'
 import { Lights, Snow } from '../components/Christmas'
 
@@ -29,6 +31,7 @@ export function ChatPage() {
   const playing = useSyncExternalStore(bgm.subscribe, bgm.isPlaying)
   const crt = useCrtSetting()
   const snow = useSnowSetting()
+  const fireworks = useFireworksSetting()
   const [entered, setEntered] = useState(false)
   const [dialog, setDialog] = useState<'notice' | 'about' | 'info' | null>(null)
   const { user } = state
@@ -93,16 +96,23 @@ export function ChatPage() {
     run: () => void chatClient.loadOlder(),
     disabled: !state.hasMore || state.loadingOlder,
   }
+  const firework: Command = {
+    key: 'F4',
+    label: '放烟花',
+    run: () => chatClient.launchFirework(),
+    disabled: !fireworks.on || !state.fireworkReady || !state.roomOpen || state.status !== 'open',
+  }
   const redial: Command = { key: 'F5', label: '重拨', run: () => chatClient.redial(), disabled: state.status !== 'reconnecting' }
   const leave: Command = { key: 'F10', label: '离站', run: () => chatClient.leave(), disabled: !joined }
   const crtToggle: Command = { label: crt.on ? '关闭 CRT 效果' : '开启 CRT 效果', run: crt.toggle }
   const snowToggle: Command = { label: snow.on ? '关闭下雪' : '开启下雪', run: snow.toggle }
+  const fireworksToggle: Command = { label: fireworks.on ? '关闭烟花' : '开启烟花', run: fireworks.toggle }
 
-  const fnKeys = inRoom ? [notice, music, older, redial, leave] : [about]
+  const fnKeys = inRoom ? [notice, music, older, firework, redial, leave] : [about]
   useHotkeys(fnKeys)
   const menus: Menu[] = [
     { label: '连接', accessKey: 'C', items: [redial, leave] },
-    { label: '查看', accessKey: 'V', items: CHRISTMAS ? [crtToggle, snowToggle] : [crtToggle] },
+    { label: '查看', accessKey: 'V', items: CHRISTMAS ? [crtToggle, snowToggle, fireworksToggle] : [crtToggle, fireworksToggle] },
     // The login screen is silent, so the music controls come with the room.
     ...(inRoom ? [{ label: '音乐', accessKey: 'M', items: bgm.hasPlaylist ? [music, previousTrack, nextTrack] : [music] }] : []),
     { label: '帮助', accessKey: 'H', items: inRoom ? [notice, about] : [about] },
@@ -126,8 +136,9 @@ export function ChatPage() {
       <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} onInfo={inRoom ? () => setDialog('info') : undefined} />
       {CHRISTMAS && <Lights />}
       {CHRISTMAS && snow.on && <Snow />}
-      {inRoom ? <Room state={state} user={user} playing={playing} /> : <Splash state={state} onLogin={(name) => chatClient.connect(name)} />}
-      <FnKeyBar commands={fnKeys} />
+      {inRoom && fireworks.on && <Fireworks me={user} />}
+      {inRoom ? <Room state={state} user={user} playing={playing} firework={fireworks.on ? firework : null} /> : <Splash state={state} onLogin={(name) => chatClient.connect(name)} />}
+      <FnKeyBar commands={fnKeys} inRoom={inRoom} />
       {dialog === 'notice' && state.welcomeNotice && (
         <Dialog title="「透露」聊天室须知" onClose={() => setDialog(null)}>
           <p>{state.welcomeNotice}</p>

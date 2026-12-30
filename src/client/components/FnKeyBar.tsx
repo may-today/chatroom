@@ -1,9 +1,10 @@
+import clsx from 'clsx'
 import type { Command } from '../lib/commands'
 
-/** Bottom function-key line; on phones (no F-keys) the same commands as plain touch buttons. */
-export function FnKeyBar({ commands }: { commands: Command[] }) {
+/** Bottom function-key line. Phones have no F-keys: touch buttons in the lobby, nothing in the room, where the menus cover it. */
+export function FnKeyBar({ commands, inRoom }: { commands: Command[]; inRoom: boolean }) {
   return (
-    <nav aria-label="功能键" className="order-2 flex gap-1 px-2 sm:order-4 sm:gap-5 sm:px-4 sm:py-1">
+    <nav aria-label="功能键" className={clsx('order-2 gap-1 px-2 sm:order-4 sm:flex sm:gap-5 sm:px-4 sm:py-1', inRoom ? 'hidden' : 'flex')}>
       {commands.map((command) => (
         <button
           key={command.label}

@@ -1,19 +1,29 @@
 import type { ChatUser } from '../../shared/protocol'
 import { chatClient, type ChatState } from '../lib/chat-client'
+import type { Command } from '../lib/commands'
 import { useMentionTitle } from '../lib/mention'
 import { useAutoScroll } from '../lib/use-auto-scroll'
 import { Box } from './Box'
 import { ClosedScreen } from './ClosedScreen'
+import { FireworkButton } from './FireworkButton'
 import { MessageLog } from './MessageLog'
 import { ScrollToBottom } from './ScrollToBottom'
 import { SendBox } from './SendBox'
 import { Sidebar } from './Sidebar'
 
+interface RoomProps {
+  state: ChatState
+  user: ChatUser
+  playing: boolean
+  /** Null while fireworks are switched off. */
+  firework: Command | null
+}
+
 /**
  * The chat pane, the prompt pane and (≥lg) the sidebar in a grid. Below lg the wrapper is `display: contents`,
- * so the panes join the terminal's flex column and the function-key bar can slot between them on phones.
+ * so the panes join the terminal's flex column.
  */
-export function Room({ state, user, playing }: { state: ChatState; user: ChatUser; playing: boolean }) {
+export function Room({ state, user, playing, firework }: RoomProps) {
   const scroll = useAutoScroll(state.lines)
   useMentionTitle(state.lines, user)
 
@@ -50,6 +60,7 @@ export function Room({ state, user, playing }: { state: ChatState; user: ChatUse
         )}
       </Box>
       <Box title="发言" className="order-3 mx-2 mt-4 mb-2 sm:mx-3 lg:col-start-1 lg:row-start-2 lg:mr-0">
+        {firework && <FireworkButton command={firework} ready={state.fireworkReady} />}
         <SendBox
           user={user}
           status={state.status}
