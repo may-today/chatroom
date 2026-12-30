@@ -112,7 +112,7 @@ export function ChatPage() {
   useHotkeys(fnKeys)
   const menus: Menu[] = [
     { label: '连接', accessKey: 'C', items: [redial, leave] },
-    { label: '查看', accessKey: 'V', items: CHRISTMAS ? [crtToggle, snowToggle, fireworksToggle] : [crtToggle, fireworksToggle] },
+    { label: '查看', accessKey: 'V', items: [crtToggle, snowToggle, fireworksToggle] },
     // The login screen is silent, so the music controls come with the room.
     ...(inRoom ? [{ label: '音乐', accessKey: 'M', items: bgm.hasPlaylist ? [music, previousTrack, nextTrack] : [music] }] : []),
     { label: '帮助', accessKey: 'H', items: inRoom ? [notice, about] : [about] },
@@ -135,7 +135,7 @@ export function ChatPage() {
     >
       <BbsHeader online={state.online} timeZone={state.schedule?.timeZone} onInfo={inRoom ? () => setDialog('info') : undefined} />
       {CHRISTMAS && <Lights />}
-      {CHRISTMAS && snow.on && <Snow />}
+      {snow.on && <Snow />}
       {inRoom && fireworks.on && <Fireworks me={user} />}
       {inRoom ? <Room state={state} user={user} playing={playing} firework={fireworks.on ? firework : null} /> : <Splash state={state} onLogin={(name) => chatClient.connect(name)} />}
       <FnKeyBar commands={fnKeys} inRoom={inRoom} />

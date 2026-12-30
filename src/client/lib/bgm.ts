@@ -1,5 +1,3 @@
-import { CHRISTMAS } from './holiday'
-
 interface Track {
   src: string
   title: string
@@ -10,7 +8,7 @@ interface Track {
 const TOULOU: Track = { src: '/assets/chat.mp3', title: '透露 - 五月天', level: 1 }
 const CHRISTMAS_NIGHT: Track = { src: '/assets/christmas.mp3', title: '聖誕夜驚魂 - 五月天', level: 0.5 }
 /** The room's tracks (all 8-bit), played in turn and looped. */
-const PLAYLIST = CHRISTMAS ? [CHRISTMAS_NIGHT, TOULOU] : [TOULOU]
+const PLAYLIST = [TOULOU, CHRISTMAS_NIGHT]
 
 /** Set to 'off' when someone pauses the music, so it stays quiet on their next visit. */
 const MUTED_KEY = 'maydayland_music'
